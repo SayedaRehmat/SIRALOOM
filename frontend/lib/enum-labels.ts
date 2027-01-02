@@ -61,7 +61,7 @@ export const ENUM_AR: Record<string, string> = {
   // Specimen
   BLOOD: "دم", SALIVA: "لعاب", BUCCAL: "مسحة شدقية", TISSUE: "نسيج",
   // Values of SIRALOOM itself seen in English on Arabic pages
-  NEUTRAL: "محايد", NOT_REVIEWED: "لم يُراجع", REVIEW: "المراجعة", CONSEQUENCE: "العاقبة", DEFINITIVE: "قاطع", LIMITED: "محدود", DISPUTED: "متنازع عليه", REFUTED: "مدحوض",
+  NEUTRAL: "محايد", NOT_REVIEWED: "لم يُراجع", CLOSED_NOT_REPORTED: "أُغلق دون إدراجه في التقرير", REVIEW: "المراجعة", CONSEQUENCE: "العاقبة", DEFINITIVE: "قاطع", LIMITED: "محدود", DISPUTED: "متنازع عليه", REFUTED: "مدحوض",
   CLINICAL_INTERPRETATION: "التفسير السريري", VARIANT_INTERPRETATION: "تفسير المتغيرات", COMPARISON_COMPLETE: "اكتملت المقارنة", FAMILY_GENOTYPES: "الأنماط الجينية للعائلة",
   SAMPLE_GENETIC_SEX_CHECK: "فحص الجنس الوراثي للعينة", TRIO_MENDELIAN_ERROR_RATE: "معدل مخالفة الوراثة المندلية في الثلاثي", ALLELE_BALANCE_CONTAMINATION_SCREEN: "فحص التلوث من توازن الأليلات",
   GENOTYPE_FINGERPRINT_MATCH: "مطابقة البصمة الجينية", RUNS_OF_HOMOZYGOSITY: "مقاطع متماثلة الزيجوت", MIDDLE_EASTERN: "الشرق الأوسط",

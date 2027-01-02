@@ -156,12 +156,14 @@ FREQUENCY_ORDER = {"FAF95_MAX": 0, "GRPMAX": 1, "GLOBAL": 2}
 def scope_frequencies(rows) -> dict[UUID, float]:
     """Frequency used for scope per variant: FAF95 maximum, else group maximum, else global.
 
-    rows: (variant_id, population_code, availability, allele_frequency).
+    rows: (variant_id, population_code, availability, allele_frequency, allele_count, allele_number).
     """
+    from backend.app.domain.population import may_filter
+
     frequency: dict[UUID, float] = {}
     best: dict[UUID, int] = {}
-    for vid, code, availability, af in rows:
-        if code not in FREQUENCY_ORDER or availability != "AVAILABLE" or af is None:
+    for vid, code, availability, af, *counts in rows:
+        if code not in FREQUENCY_ORDER or availability != "AVAILABLE" or af is None or (counts and not may_filter(code, *counts)):
             continue
         if vid not in best or FREQUENCY_ORDER[code] < best[vid]:
             best[vid], frequency[vid] = FREQUENCY_ORDER[code], float(af)
@@ -447,7 +449,8 @@ def _select_candidates(db, analysis, mode, threshold, panel) -> CandidateScope:
         frequency = scope_frequencies(variant_rows(
             db, PopulationObservation, analysis.id, batch,
             (PopulationObservation.variant_id, PopulationObservation.population_code,
-             PopulationObservation.availability, PopulationObservation.allele_frequency),
+             PopulationObservation.availability, PopulationObservation.allele_frequency,
+             PopulationObservation.allele_count, PopulationObservation.allele_number),
             PopulationObservation.population_code.in_(list(FREQUENCY_ORDER)),
             PopulationObservation.availability == "AVAILABLE"))
         for vid in batch:

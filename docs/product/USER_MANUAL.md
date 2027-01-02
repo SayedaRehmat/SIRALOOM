@@ -95,7 +95,7 @@ Open the **Quality** tab before you look at variants.
 
 ## Find the variant
 
-- **Triage** ranks the genes by rarity, effect, inheritance, ClinVar and the findings of the patient. The reason for every point is shown. The rank orders your work; it is not a class.
+- **Triage** filters the variants by rarity, effect and inheritance, and lists the genes in the order of Exomiser, which compares them with the findings of the patient. SIRALOOM does not change that order. ClinVar, family and inheritance are written under each gene. Genes that Exomiser did not rank stand in a group of their own: look at them too. The order helps your work; it is not a class.
 - *Run Exomiser* compares the findings of the patient with known diseases, if your laboratory uses Exomiser.
 - **Variants** lists all variants, with search, filters and a CSV download.
 - *Open reads* shows the position in IGV.

@@ -178,6 +178,7 @@ class LocalInvitationAcceptance(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
     display_name: str | None = Field(default=None, max_length=200)
+    code: str | None = Field(default=None, max_length=40)   # of a colleague who comes back and has a second step
     accepted_terms: str | None = Field(default=None, max_length=20)   # version of the license agreement
 
 
@@ -198,7 +199,9 @@ def accept_invitation(payload: LocalInvitationAcceptance, authorization: str | N
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     else:
         try:
-            credential = local_auth.authenticate(db, email=payload.email, password=payload.password)
+            credential = local_auth.authenticate(db, email=payload.email, password=payload.password, code=payload.code)
+        except local_auth.SecondFactorNeeded as exc:
+            raise HTTPException(status_code=401, detail=str(exc), headers={"X-Siraloom-Session-State": "SECOND_FACTOR"}) from exc
         except local_auth.LocalAuthError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
     claims = {

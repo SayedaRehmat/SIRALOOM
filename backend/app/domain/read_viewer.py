@@ -57,9 +57,9 @@ def to_grch37(chromosome: str, position: int) -> tuple[str, int] | None:
     return source, place + direction * (position - 1 - first) + 1
 
 
-def reads_address(template: str | None, *, chromosome: str, position: int, length: int, sample: str, case: str, moved: bool) -> dict:
+def reads_address(template: str | None, *, chromosome: str, position: int, length: int, sample: str, case: str, moved: bool, build: str = "GRCh38") -> dict:
     """The address to open, and a note for the person when the reads are in the old genome version."""
-    name, start, build = chromosome, position, "GRCh38"
+    name, start = chromosome, position
     if moved:
         old = to_grch37(chromosome, position)
         if old is None:
@@ -67,6 +67,6 @@ def reads_address(template: str | None, *, chromosome: str, position: int, lengt
         name, start, build = ("chr" if chromosome.startswith("chr") else "") + old[0].replace("MT", "M" if chromosome.startswith("chr") else "MT"), old[1], "GRCh37"
     first, last = max(1, start - MARGIN), start + max(1, length) - 1 + MARGIN
     values = {"locus": f"{name}:{first}-{last}", "chromosome": name, "position": start, "start": first, "end": last,
-              "genome": "hg19" if moved else "hg38", "build": build, "sample": sample, "case": case}
+              "genome": "hg19" if build == "GRCh37" else "hg38", "build": build, "sample": sample, "case": case}
     url = re.sub(r"\{(\w+)\}", lambda m: quote(str(values[m.group(1)]), safe=""), template or IGV_DESKTOP)
     return {"url": url, "note": f"The reads of this patient are in GRCh37: {name}:{start}" if moved else None}

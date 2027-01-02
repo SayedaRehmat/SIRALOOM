@@ -20,6 +20,7 @@ from backend.app.auth.principal import Principal
 from backend.app.application import new_releases
 from backend.app.config import settings
 from backend.app.domain import data_sources as ds
+from backend.app.domain.resources import OPEN_APPROVALS
 from backend.app.domain.system_readiness import read_in_place
 from backend.app.infrastructure.db.data_source_installs import OPEN, DataSourceInstall
 
@@ -108,7 +109,7 @@ def overview(db, organization_id: UUID) -> dict[str, Any]:
             "stopped": None if row else stopped.get(source.key), "install": None}
         if install is not None and install.status != "ACTIVE":   # without a row: a person stopped using it
             approval = db.scalar(select(ResourceApproval).where(ResourceApproval.resource_id == install.resource_id,
-                                 ResourceApproval.organization_id == organization_id, ResourceApproval.status == "PENDING")
+                                 ResourceApproval.organization_id == organization_id, ResourceApproval.status.in_(OPEN_APPROVALS))
                                  ) if install.resource_id else None
             resource = db.get(Resource, install.resource_id) if install.resource_id else None
             person = db.get(User, install.requested_by)
@@ -458,7 +459,7 @@ def decide(db, *, install_id: UUID, principal: Principal, approve: bool, reason:
         raise HTTPException(status_code=409, detail="This installation is not waiting for approval.")
     if len(reason.strip()) < 10:
         raise HTTPException(status_code=422, detail="A reason of at least 10 characters is required")
-    pending = db.scalar(select(ResourceApproval).where(ResourceApproval.resource_id == row.resource_id, ResourceApproval.status == "PENDING",
+    pending = db.scalar(select(ResourceApproval).where(ResourceApproval.resource_id == row.resource_id, ResourceApproval.status.in_(OPEN_APPROVALS),
                                                        ResourceApproval.organization_id == principal.organization_id))
     if pending is not None:
         api.decide_resource_approval_endpoint(pending.id, {"decision": "APPROVED" if approve else "REJECTED",

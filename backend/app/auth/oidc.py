@@ -79,7 +79,8 @@ def verify_oidc_token(token: str, *, signing_key=None) -> dict:
         or claims.get("preferred_username")
         or claims.get("upn")
     )
-    verified = bool(claims.get("email_verified")) if settings.oidc_require_verified_email else bool(email)
+    # Some identity providers write the words "true" and "false"; the word "false" must not count as yes.
+    verified = str(claims.get("email_verified")).strip().lower() == "true" if settings.oidc_require_verified_email else bool(email)
     return {
         "sub": str(claims["sub"]),
         "email": email,

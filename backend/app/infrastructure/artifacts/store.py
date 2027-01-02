@@ -155,7 +155,7 @@ class ArtifactStore:
             # opening the destination with wb, link creation cannot replace an
             # artifact created by another worker or an earlier attempt.
             with tempfile.NamedTemporaryFile(
-                prefix=f".{destination.name}.",
+                prefix=".writing-",
                 suffix=".tmp",
                 dir=destination.parent,
                 delete=False,

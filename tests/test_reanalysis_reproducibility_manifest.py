@@ -52,7 +52,7 @@ def _seed_analysis(db, *, organization_id, user_id, case_id, analysis_id, parent
         artifact_type="SOURCE_VCF", filename="source.vcf", media_type="text/vcf",
         size_bytes=12, sha256="b" * 64, storage_uri="file:///fixture/source.vcf",
         genome_build="GRCh38", specimen_id=None, paired_artifact_id=None,
-        validation_status="VALIDATED", metadata_json={},
+        validation_status="VALID", metadata_json={},
     ))
     db.flush()
     db.add(Analysis(

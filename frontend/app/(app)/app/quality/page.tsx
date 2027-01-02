@@ -5,6 +5,7 @@ import Link from "next/link";
 import { qcMetricName } from "../../../../lib/qc-metric";
 import { useEffect, useState } from "react";
 import { apiJson, prettyLabel } from "../../../../lib/api-client";
+import { openAnalysis } from "../../../../lib/open-analysis";
 import { useLanguage } from "../../../../lib/i18n";
 import { RecordsInFile } from "../../../../components/records-in-file";
 
@@ -89,7 +90,7 @@ export default function QualityPage() {
       setEarlier(await apiJson(`/analyses/${id}/quality/earlier`));
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
-  useEffect(() => { const id = window.localStorage.getItem("siraloom.analysis_id") ?? ""; setAnalysisId(id); if (id) void load(id); else setMessage(t("triage.noAnalysis")); }, []);
+  useEffect(() => { openAnalysis().then(id => { setAnalysisId(id); if (id) void load(id); else setMessage(t("triage.noAnalysis")); }).catch(e => setMessage(e instanceof Error ? e.message : String(e))); }, []);
 
   const upload = async (file: File | undefined) => {
     if (!file || !analysisId) return;
@@ -116,6 +117,7 @@ export default function QualityPage() {
 
   const runIdentity = async () => {
     if (!analysisId) return;
+    if (maxTrioError.trim() && !(Number(maxTrioError) >= 0 && Number(maxTrioError) <= 1)) { setMessage(t("triage.frequencyRange")); return; }   // "0,02" was sent as no limit
     try {
       await apiJson(`/analyses/${analysisId}/quality/sample-identity`, { method: "POST", body: JSON.stringify({ max_trio_error_rate: maxTrioError ? Number(maxTrioError) : null }) });
       setMessage(t("quality.identityQueued"));
@@ -137,19 +139,19 @@ export default function QualityPage() {
       {analysisId && <RecordsInFile analysisId={analysisId} />}
       <RoleFence><></></RoleFence><div className="panels-forms">
         <section className="panel"><h3>{t("quality.gate")}</h3>
-          {quality?.assay ? <p className="muted">{quality.assay.name} {quality.assay.version}</p> : <><p className="muted">{t("quality.noAssay")}</p>
+          {quality?.assay ? <p className="muted">{quality.assay.name} {quality.assay.version}</p> : !quality ? null : <><p className="muted">{t("quality.noAssay")}</p>
             {assays.length ? <div className="actions-row"><select aria-label={t("quality.chooseAssay")} value={assayId} onChange={e => setAssayId(e.target.value)}><option value="">{t("quality.chooseAssay")}</option>{assays.map(a => <option key={a.id} value={a.id}>{a.name} {a.version} · {a.assay_type}</option>)}</select>
               <button type="button" className="primary" disabled={!assayId} onClick={() => void attach()}>{t("quality.attachAssay")}</button></div>
               : <p><Link href="/app/assays">{t("quality.createAssay")}</Link></p>}</>}
           {current ? <><p><span className={`badge ${current.clinical_gate_status === "PASS" ? "success" : current.clinical_gate_status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(current.clinical_gate_status)}</span></p>
             <table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("quality.value")}</th><th>{t("assays.rules")}</th><th>{t("quality.status")}</th></tr></thead>
-              <tbody>{(current.evaluated_rules ?? []).map((r: any, i: number) => <tr key={i}><td>{qcMetricName(r.metric, t)}</td><td>{String(r.value ?? "—")}</td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td><td><span className={`badge ${r.status === "PASS" ? "success" : r.status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></> : (quality?.assessments ?? []).length ? <p className="danger-text">{t("quality.checkAgain")}</p> : <p>{t("quality.noAssessment")}</p>}
+              <tbody>{(current.evaluated_rules ?? []).map((r: any, i: number) => <tr key={i}><td>{qcMetricName(r.metric, t)}</td><td>{String(r.value ?? "—")}</td><td>{r.direction === "RANGE" ? `\u2066${r.minimum} – ${r.maximum}\u2069` : `\u2066${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}\u2069`}</td><td><span className={`badge ${r.status === "PASS" ? "success" : r.status === "FAIL" ? "danger" : "active"}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></> : (quality?.assessments ?? []).length ? <p className="danger-text">{t("quality.checkAgain")}</p> : quality && <p>{t("quality.noAssessment")}</p>}
           {others.length > 0 && <><h4 className="settings-subhead">{t("quality.observations")}</h4><table className="sl-table"><tbody>{others.map((o: any) => <tr key={o.id}><td>{prettyLabel(o.metric_name)}{o.metadata?.sample ? ` · ${o.metadata.sample}` : ""}</td><td>{String(o.metric_value ?? prettyLabel(o.metadata?.status ?? o.status) ?? "—")} {o.metric_value == null || !o.metric_unit ? "" : say(o.metric_unit)}</td><td className="muted">{o.source}</td></tr>)}</tbody></table></>}
           {earlier?.analysis_id && !copied && !current && <div className="earlier-decisions"><p>{t("quality.earlierHelp")}</p>
             <RoleFence quiet><button type="button" className="secondary" onClick={() => void copyEarlier()}>{t("quality.earlierCopy")} ({earlier.values})</button></RoleFence></div>}
           {rules.length > 0 && <details className="qc-enter" key={current ? "done" : "open"} open={!current}><summary>{t(current ? "quality.changeValues" : "quality.enterValues")}</summary><div className="qc-profile">
             <RoleFence quiet><table className="sl-table"><thead><tr><th>{t("assays.metric")}</th><th>{t("assays.rules")}</th><th>{t("quality.value")}</th></tr></thead><tbody>
-              {rules.map(r => <tr key={r.metric}><td>{qcMetricName(r.metric, t)}</td><td>{r.direction === "RANGE" ? `${r.minimum} – ${r.maximum}` : `${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}`}</td>
+              {rules.map(r => <tr key={r.metric}><td>{qcMetricName(r.metric, t)}</td><td>{r.direction === "RANGE" ? `\u2066${r.minimum} – ${r.maximum}\u2069` : `\u2066${r.direction === "MIN" ? "≥" : r.direction === "MAX" ? "≤" : "="} ${r.threshold}\u2069`}</td>
                 <td><input inputMode="decimal" aria-label={qcMetricName(r.metric, t)} value={values[r.metric] ?? ""} placeholder={latest(r.metric) == null ? "" : String(latest(r.metric))} onChange={e => setValues(v => ({ ...v, [r.metric]: e.target.value }))} /></td></tr>)}
             </tbody></table></RoleFence>
             <label>{t("quality.source")}<input value={metricSource} onChange={e => setMetricSource(e.target.value)} placeholder="Picard HsMetrics 3.3" /></label>
@@ -177,7 +179,7 @@ export default function QualityPage() {
           <button className="button" type="button" onClick={() => void runIdentity()}>{t("quality.runIdentity")}</button></span></RoleFence></div>
         <p><small>{t("quality.identityHelp")}</small></p>
         {identity?.sex_check?.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("quality.sample")}</th><th>{t("quality.recordedSex")}</th><th>{t("quality.inferredSex")}</th><th>{t("quality.xSites")}</th><th>{t("quality.status")}</th></tr></thead>
-          <tbody>{identity.sex_check.map((r: any) => <tr key={r.sample}><td>{r.sample}</td><td>{prettyLabel(r.recorded_sex ?? "—")}</td><td>{r.inferred_sex === "U" ? t("quality.sexNotKnown") : prettyLabel(r.inferred_sex)}</td><td>{r.x_sites}</td><td><span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></div> : <p>{t("quality.noIdentity")}</p>}
+          <tbody>{identity.sex_check.map((r: any) => <tr key={r.sample}><td>{r.sample}</td><td>{prettyLabel(r.recorded_sex ?? "—")}</td><td>{r.inferred_sex === "U" ? t("quality.sexNotKnown") : prettyLabel(r.inferred_sex)}</td><td>{r.x_sites}</td><td><span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span></td></tr>)}</tbody></table></div> : quality && <p>{t("quality.noIdentity")}</p>}
         {identity?.identity_matches?.map((r: any) => <p key={`id-${r.sample}`}>{t("quality.identityMatch")} ({r.sample}): <span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span>{(r.matches ?? []).length ? <> — {t("quality.identityMatchWarn")} {(r.matches ?? []).map((m: any) => m.case_identifier).join(", ")}</> : r.status === "INSUFFICIENT_DATA" ? <> — {say(r.message ?? "")}</> : null}</p>)}
         {identity?.allele_balance?.map((r: any) => <p key={`ab-${r.sample}`}>{t("quality.alleleBalance")} ({r.sample}): {r["heterozygous_outside_0.3_0.7"] ?? "—"} / {r["homozygous_alt_below_0.9"] ?? "—"} <span className={`badge ${badge(r.status)}`}>{prettyLabel(r.status)}</span>{r.status === "WARN" ? <> — {t("quality.alleleBalanceWarn")}</> : null}</p>)}
         {identity?.homozygosity?.map((r: any) => <p key={`roh-${r.sample}`}>{t("quality.identical")} ({r.sample}): {say(r.message ?? "")}{r.regions?.length ? <><br /><small>{r.regions.slice(0, 12).map((g: any) => `chr${g.chromosome}:${(g.start / 1e6).toFixed(1)}–${(g.end / 1e6).toFixed(1)}`).join(" · ")}</small></> : null}</p>)}
@@ -189,7 +191,7 @@ export default function QualityPage() {
           <label className="inline">{t("quality.threshold")} <input style={{ width: 80 }} value={threshold} onChange={e => setThreshold(e.target.value)} onBlur={() => void load()} />%</label></div>
         <p>{gaps.panels.length ? gaps.panels.map(p => `${p.name} v${p.version}`).join(", ") : t("quality.noPanel")} · {gaps.genes_with_coverage}/{gaps.genes_in_scope} {t("quality.genesWithCoverage")}</p>
         {gaps.below_threshold.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>{t("triage.col.gene")}</th><th>% ≥ {t("quality.minDepth")}</th><th>{t("quality.meanDepth")}</th></tr></thead>
-          <tbody>{gaps.below_threshold.map(g => <tr key={g.gene}><td><strong>{g.gene}</strong></td><td>{g.pct_bases_at_min_depth.toFixed(1)}% (≥{g.min_depth}x)</td><td>{g.mean_depth ?? "—"}</td></tr>)}</tbody></table></div> : gaps.genes_with_coverage === 0 ? <p><span className="badge active">{t("quality.noCoverageYet")}</span></p> : <p><span className="badge success">{t("quality.noGaps")}</span></p>}
+          <tbody>{gaps.below_threshold.map(g => <tr key={g.gene}><td><strong>{g.gene}</strong></td><td><bdi dir="ltr">{g.pct_bases_at_min_depth.toFixed(1)}% (≥{g.min_depth}x)</bdi></td><td>{g.mean_depth ?? "—"}</td></tr>)}</tbody></table></div> : gaps.genes_with_coverage === 0 ? <p><span className="badge active">{t("quality.noCoverageYet")}</span></p> : <p><span className="badge success">{t("quality.noGaps")}</span></p>}
         {gaps.not_reported.length > 0 && <details open={gaps.not_reported.length <= 40}><summary><strong>{t("quality.notReported")}</strong> ({gaps.not_reported.length})</summary><p>{gaps.not_reported.join(", ")}</p></details>}
         <small>{t("quality.reportNote")}</small>
       </section>}

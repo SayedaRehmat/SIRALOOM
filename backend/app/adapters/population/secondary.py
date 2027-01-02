@@ -148,8 +148,10 @@ class LocalTabixSecondaryPopulationProvider:
             proc = subprocess.run([self.executable, self.vcf_path, *args], check=False, capture_output=True, text=True, timeout=timeout)
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
             raise SecondaryPopulationProviderError(f"{self.provider_id} tabix execution unavailable or timed out.") from exc
-        if proc.returncode not in (0, 1):
-            raise SecondaryPopulationProviderError(proc.stderr.strip() or f"{self.provider_id} tabix failed.")
+        from backend.app.adapters.tabix_result import why_it_failed
+
+        if failure := why_it_failed(proc.returncode, proc.stderr):
+            raise SecondaryPopulationProviderError(f"The file of {self.provider_id} could not be read: {failure}")
         return proc.stdout
 
     def _contig(self, chromosome):

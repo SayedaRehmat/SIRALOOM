@@ -72,3 +72,11 @@ def test_a_source_that_is_missing_now_the_criteria_and_the_findings_are_named():
     assert all(any(p.match(c) for p, _ in PATTERNS) for c in changes)
     assert "Not used in this analysis:</strong> <span>NCBI ClinVar," in _data_sources_html(after["resource_versions"])
     assert "Not used" not in _data_sources_html({"CLINICAL_DATABASE": {"name": "c"}, "CLINGEN_GENE_DISEASE_VALIDITY": {"name": "v"}, "DISEASE_PHENOTYPE_ASSOCIATION": {"name": "h"}})
+
+
+def test_a_changed_condition_is_named_also_when_the_class_changed():
+    def content(result, disease):
+        return {"findings": [{"canonical_key": "k", "gene": "ASXL1", "hgvs": {"c": "c.1A>G"}, "classification": result,
+                              "conditions": [{"disease": disease}], "reportability": {"disposition": "REPORT"}}]}
+    changes = describe_changes(content("VUS", "A"), content("PATHOGENIC", "B"))
+    assert len(changes) == 2 and "class changed" in changes[0] and "condition changed" in changes[1]

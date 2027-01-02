@@ -80,3 +80,16 @@ def test_text_written_for_one_patient_is_offered_for_that_patient_only():
     assert same["reported"]["interpretation"] == "This boy ..." and same["reported"]["recommendation"] == "Test the brother."
     assert other["reported"] == {"condition": "Bohring-Opitz syndrome", "condition_id": "OMIM:605039",
                                  "condition_inheritance": "Autosomal dominant"}
+
+
+def test_a_canceled_analysis_is_no_patient_with_the_variant(tmp_path):
+    """Canceled because of a wrong sample: neither its variants nor its classes belong to the history of the laboratory."""
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'c.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        variant, current = _setup(db)
+        newest = db.query(Analysis).join(Case, Case.id == Analysis.case_id).filter(Case.case_identifier == "OLD-2").one()
+        newest.status = "CANCELLED"
+        db.commit()
+        history = lab_history(db, current.id)[str(variant.id)]
+        assert history["lab_case_count"] == 2 and [p["case_identifier"] for p in history["lab_prior_classifications"]] == ["OLD-1"]

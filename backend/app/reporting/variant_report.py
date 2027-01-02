@@ -223,6 +223,9 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
                 Variant.alternate,
             )
         ).all()
+    from backend.app.review.set_aside import set_aside_ids
+
+    closed = set_aside_ids(db, analysis_id)
     # Exome-scale analyses hold ~80k annotations whose VEP payloads list every transcript; loading
     # them all as ORM objects took the API to 6.7 GB and the kernel killed it (AWS real-data runs).
     # Annotation payloads are streamed and reduced to the displayed fields; the other tables are
@@ -327,7 +330,8 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
             "evidence_count": len(variant_evidence), "acmg_criteria": ",".join(sorted({a.criterion for a in criteria})),
             "classification": classification.result if classification else "NOT_ASSESSED",
             "classification_state": classification.state if classification else "NOT_ASSESSED",
-            "review_status": classification.review_status if classification else "NOT_REVIEWED",
+            "review_status": classification.review_status if classification
+            else "CLOSED_NOT_REPORTED" if variant.id in closed else "NOT_REVIEWED",  # a person looked at it and closed it
             "reportability": str(reportability_value),
             "gene_alternatives": summary.get("gene_alternatives") or [],
             # gnomAD sites that fail gnomAD's own QC filters: the frequency is shown but is not
@@ -342,6 +346,7 @@ def build_variant_rows(db: Session, analysis_id: UUID, variant_ids: set[UUID] | 
     frequency = scope_frequencies(db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.availability, PopulationObservation.allele_frequency,
+        PopulationObservation.allele_count, PopulationObservation.allele_number,
     ).where(PopulationObservation.analysis_id == analysis_id, *_only(PopulationObservation.variant_id, variant_ids))))
     panel = case_scope_panel_genes(db, analysis)
     for row in rows:
@@ -411,7 +416,7 @@ def render_csv(rows: list[dict[str, object]], *, header: bool = True) -> bytes:
     if header:
         writer.writeheader()
     # A spreadsheet runs a cell that begins with one of these as a formula; text of a VCF can hold anything.
-    writer.writerows({k: f"'{v}" if isinstance(v, str) and v[:1] in {"=", "+", "@"} else v for k, v in row.items()} for row in rows)
+    writer.writerows({k: f"'{v}" if isinstance(v, str) and (v[:1] in {"=", "+", "@", "\t", "\r"} or (v[:1] == "-" and len(v) > 1)) else v for k, v in row.items()} for row in rows)
     return buffer.getvalue().encode("utf-8")
 
 

@@ -11,9 +11,12 @@ spec:
   template:
     metadata: { labels: { app: {{ include "siraloom.fullname" . }}-postgres } }
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: postgres
-          image: postgres:16-alpine
+          image: {{ .Values.image.postgres | default "postgres:16-alpine" }}
           {{- $mb := mul 1024 (int .Values.database.memoryGb) }}
           args:
             - -c
@@ -34,6 +37,8 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom: { secretKeyRef: { name: {{ include "siraloom.secretName" . }}, key: POSTGRES_PASSWORD } }
             - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          # a pod without a request is the first one the cluster ends when a computer runs out of memory
+          resources: { requests: { memory: {{ div $mb 4 }}Mi } }
           ports: [{ containerPort: 5432 }]
           readinessProbe: { exec: { command: [pg_isready, -U, siraloom, -d, siraloom] }, periodSeconds: 5 }
           volumeMounts:
@@ -73,9 +78,12 @@ spec:
   template:
     metadata: { labels: { app: {{ include "siraloom.fullname" . }}-redis } }
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: redis
-          image: redis:7-alpine
+          image: {{ .Values.image.redis | default "redis:7-alpine" }}
           args: [redis-server, --appendonly, "yes", --requirepass, $(REDIS_PASSWORD)]
           env:
             - name: REDIS_PASSWORD

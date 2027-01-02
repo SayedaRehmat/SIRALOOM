@@ -75,6 +75,7 @@ def test_every_registered_application_task_has_an_explicit_scope_classification(
         "siraloom.dispatch_pending_case_export_outbox",
         "siraloom.recover_orphaned_case_export_dispatches",
         "siraloom.recover_interrupted_resource_jobs",
+        "siraloom.recover_lost_checks",
         "siraloom.advance_data_source_installs",
     }
 

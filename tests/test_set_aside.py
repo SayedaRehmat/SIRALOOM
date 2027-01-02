@@ -163,3 +163,13 @@ def test_a_variant_that_clinvar_calls_pathogenic_is_closed_alone_and_with_words(
     text = _set_aside_disclosure(db, analysis.id)
     assert "ClinVar lists 1 of them as pathogenic" in text
     assert "ClinVar lists" not in arabic_page(f"<html><head></head><body><p>{text}</p></body></html>")
+
+
+def test_the_variant_table_says_that_a_person_closed_it(case):
+    from backend.app.reporting.variant_report import build_variant_rows
+
+    db, _, analysis, (first, second, strong) = case
+    close(case, reason_code="PHENOTYPE_DOES_NOT_FIT", reason="No match with the findings")
+    shown = {r["variant_id"]: r["review_status"] for r in build_variant_rows(db, analysis.id, {first, second, strong}, ids_from_manifest=True)}
+    assert {str(k): v for k, v in shown.items()} == {
+        str(first): "CLOSED_NOT_REPORTED", str(second): "CLOSED_NOT_REPORTED", str(strong): "NOT_REVIEWED"}

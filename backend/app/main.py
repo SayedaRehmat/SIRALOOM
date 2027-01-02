@@ -3,7 +3,7 @@ import logging
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import DataError
+from sqlalchemy.exc import DataError, DBAPIError, InterfaceError, OperationalError
 from backend.app.config import settings
 from backend.app.infrastructure.db.deadlock import DeadlockRetryMiddleware
 from backend.app.api.storable_text import StorableTextMiddleware
@@ -53,6 +53,16 @@ async def value_not_storable(_request, exc: DataError):
     """A number or a date outside of what the database holds is a wrong entry, not a fault of the program."""
     logging.getLogger(__name__).warning("A value was refused by the database: %s", type(exc.orig).__name__)
     return JSONResponse(status_code=422, content={"detail": "A number or a date in this request is outside the possible range."})
+
+
+@app.exception_handler(InterfaceError)
+@app.exception_handler(OperationalError)
+async def database_not_answering(_request, exc: DBAPIError):
+    """The database was stopped or restarted: the person is told what to do, not "HTTP 500"."""
+    logging.getLogger(__name__).error("The database did not answer: %s", type(exc.orig).__name__)
+    return JSONResponse(status_code=503, headers={"Retry-After": "30"}, content={"detail": (
+        "The laboratory's database does not answer at the moment. What was saved before is safe; what you just sent was not "
+        "saved. Try again in a minute. If it stays so, tell your administrator")})
 
 
 app.add_middleware(

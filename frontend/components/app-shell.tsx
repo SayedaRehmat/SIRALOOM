@@ -6,6 +6,7 @@ import { useSessionSecurity } from "./signing-password";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
+import { showActiveTab } from "../lib/show-active-tab";
 import { currentSessionUser, signOutSession, subscribeSession, type SessionUser } from "../lib/auth-client";
 import { useLanguage } from "../lib/i18n";
 import { LAB_OPERATIONS_ROLES, useMyRole } from "../lib/my-role";
@@ -25,10 +26,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [sessionRetry, setSessionRetry] = useState(0);
   const [authUid, setAuthUid] = useState<string | null>(null);
   const [signOutError, setSignOutError] = useState(false);
+  // The account whose page is open. Coming back from another browser tab, or a short outage, hides the page
+  // until access is confirmed again; taking it away would erase everything typed in it.
+  const [openFor, setOpenFor] = useState<string | null>(null);
   const pathname = usePathname();
   const { t, language } = useLanguage();
   if (typeof window !== "undefined") repeatReadsAfterNetworkBreak(() => t("common.serverNotReached"));
-  const role = useMyRole(backendSession === "ACTIVE");
+  const role = useMyRole(Boolean(openFor));
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   useEffect(() => {
@@ -51,6 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           return;
         }
         setBackendSession(result);
+        if (result === "ACTIVE") setOpenFor(user.uid);
       } catch {
         if (mounted) setBackendSession("UNAVAILABLE");
       } finally {
@@ -69,10 +74,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       setSignedIn(Boolean(user));
       setBackendSession("CHECKING");
       setReady(false);
+      if (!user?.emailVerified) setOpenFor(null);
       if (!user) {
         setBackendSession("RESTRICTED");
         setReady(true);
-        window.location.assign(`/login?redirect=${encodeURIComponent(window.location.pathname)}`);
+        window.location.assign(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`);
       } else if (!user.emailVerified) {
         setBackendSession("RESTRICTED");
         setReady(true);
@@ -104,6 +110,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (security?.second_factor_setup_required && window.location.pathname !== "/app/account") window.location.assign("/app/account");
   }, [security]);
 
+  useEffect(() => { showActiveTab(".app-nav-links"); }, [pathname, backendSession, role]);   // the role adds entries before the open one
+
   // After an outage the page comes back by itself; nobody has to press the button.
   useEffect(() => {
     if (backendSession !== "UNAVAILABLE") return;
@@ -120,9 +128,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }
 
-  if (!ready) return <main className="loading">{t("session.checking")}</main>;
-  if (backendSession === "UNAVAILABLE") {
-    return (
+  const keep = openFor !== null && openFor === authUid && signedIn && backendSession !== "RESTRICTED";
+  const covered = keep && (!ready || backendSession !== "ACTIVE");
+  if (!ready && !keep) return <main className="loading">{t("session.checking")}</main>;
+  const unavailable = (
       <main className="loading" role="alert">
         <p>{t("session.unavailable")}</p>
         <button className="button" onClick={() => {
@@ -131,12 +140,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           setSessionRetry((attempt) => attempt + 1);
         }}>{t("session.retry")}</button>
       </main>
-    );
-  }
-  if (!canShowProtectedContent({ firebaseConfigured: true, signedIn, backendSession })) return null;
+  );
+  if (backendSession === "UNAVAILABLE" && !keep) return unavailable;
+  if (!keep && !canShowProtectedContent({ firebaseConfigured: true, signedIn, backendSession })) return null;
 
   return (
-    <div className="app-frame siraloom-workspace">
+    <>
+    {covered && <div style={{ position: "fixed", inset: 0, zIndex: 1000, overflow: "auto" }}>{backendSession === "UNAVAILABLE" ? unavailable : null}</div>}
+    <div className="app-frame siraloom-workspace" style={covered ? { visibility: "hidden" } : undefined} aria-hidden={covered || undefined}>
       <aside className="app-nav">
         <div className="app-nav-brand">
           <Brand href="/app/dashboard" />
@@ -160,5 +171,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div key={workspaceIdentityKey(authUid)}><SlowNotice /><FarNotice /><LicenseNotice active={backendSession === "ACTIVE"} /><CaseBar />{children}</div>
       </main>
     </div>
+    </>
   );
 }

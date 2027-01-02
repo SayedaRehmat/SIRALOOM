@@ -47,6 +47,9 @@ def test_frequency_cut_offs_in_the_wrong_order():
                   "PM2": _configured(max_allele_frequency=0.0001)})
     codes = [i["code"] for i in check_specifications([spec], set(), True)]
     assert codes == ["CUTOFF_ORDER_INVALID"]
+    # general rules without BS1: BA1 typed as 0.001 % instead of 5 % stood in use without a word (seen on the screen)
+    spec = _spec({"BA1": _configured(minimum_allele_frequency=0.00001), "PM2": _configured(max_allele_frequency=0.0001)})
+    assert [i["code"] for i in check_specifications([spec], set(), True)] == ["CUTOFF_ORDER_INVALID"]
     spec = _spec({"BS1": _configured(minimum_allele_frequency=0.001), "PM2": _configured(max_allele_frequency=0.002)})
     assert [i["code"] for i in check_specifications([spec], set(), True)] == ["CUTOFF_ORDER_INVALID"]
 
@@ -68,3 +71,17 @@ def test_a_source_that_is_missing_for_all_rule_sets_is_one_line():
     issues = check_specifications(specs, set(), has_population_source=False)
     assert [i["code"] for i in issues] == ["PREDICTOR_NOT_INSTALLED", "POPULATION_SOURCE_MISSING"]
     assert issues[1]["where"] == "GN000 1.0, GN001 1.0, GN002 1.0 + 127"
+
+
+def test_a_pm2_cutoff_for_the_upper_end_of_the_interval_is_named():
+    from types import SimpleNamespace
+
+    from backend.app.domain.settings_consistency import check_specifications
+
+    def spec(text):
+        return SimpleNamespace(specification_id="GN180", version="1.0", criteria={"PM2": {
+            "specification_text": [{"text": text}], "laboratory_configuration": {"x": 1}, "max_allele_frequency": 0.0001}})
+
+    upper = "Apply if the upper bound of the 95% confidence interval (95% CI) of the allele frequency is <0.0001."
+    assert [i["code"] for i in check_specifications([spec(upper)], set(), True)] == ["PM2_UPPER_END_OF_INTERVAL"]
+    assert check_specifications([spec("Grpmax allele frequency <0.0001.")], set(), True) == []

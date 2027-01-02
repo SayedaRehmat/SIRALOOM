@@ -33,6 +33,10 @@ def has_valid_signed_artifact(db: Session, report: Report) -> bool:
         return False
 
     metadata = dict(artifact.metadata_json or {})
+    # Reports signed before 2027 have no digest of their content; there the identity of the PDF is all that can be checked.
+    content = metadata.get("report_content_sha256")
+    if content is not None and content != report_content_sha256(report.content_json or {}):
+        return False
     return bool(
         artifact.case_id == report.case_id
         and artifact.analysis_id == report.analysis_id

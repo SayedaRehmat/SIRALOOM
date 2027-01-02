@@ -436,6 +436,13 @@ def final_report_eligibility(
     return not errors, errors
 
 
+def _without_other_patients(snapshot: list | None) -> list | None:
+    """The check for exchanged samples keeps the cases it compared with, and genotypes. They stay on the Quality page: a report of
+    one patient must not hold the number of another one (it also stayed there after that patient was erased)."""
+    return None if snapshot is None else [
+        {**row, "metadata": {k: v for k, v in (row.get("metadata") or {}).items() if k not in {"matches", "fingerprint"}}} for row in snapshot]
+
+
 def technical_quality_snapshot(db: Session, analysis_id: UUID) -> dict[str, Any] | None:
     assessment = db.scalar(
         select(QCAssessment)
@@ -453,7 +460,7 @@ def technical_quality_snapshot(db: Session, analysis_id: UUID) -> dict[str, Any]
         "profile_version": assessment.profile_version,
         "metrics": assessment.metrics_json or {},
         "evaluated_rules": assessment.evaluated_rules or [],
-        "observation_snapshot": assessment.observation_snapshot,
+        "observation_snapshot": _without_other_patients(assessment.observation_snapshot),
         "reviewed_by": assessment.reviewed_by,
         "reviewed_at": datetime_snapshot(assessment.reviewed_at),
     }
@@ -618,6 +625,7 @@ REPEATED_REGION_TEXT = ("This position also exists elsewhere in the genome (a ge
                         "sequencing can place reads wrongly.")
 ORIGIN_TEXT = {"MATERNAL": "inherited from the mother", "PATERNAL": "inherited from the father", "AMBIGUOUS": "present in both parents",
                "DE_NOVO_CANDIDATE": "not found in either parent (de novo)",
+               "NOT_SEEN_PARENT_UNCLEAR": "not found in either parent, but a parent was not read well here, so de novo is not established",
                "DE_NOVO_PARENTS_DOUBTFUL": "not found in the recorded parents; the family check says that they do not fit the patient, so de novo is not established", "MATERNAL_ONE_PARENT_TESTED": "present in the mother; no genotype for the father",
                "PATERNAL_ONE_PARENT_TESTED": "present in the father; no genotype for the mother"}
 
@@ -628,15 +636,15 @@ def _parentage_doubtful(db: Session, analysis_id: UUID) -> bool:
     return parentage_doubtful(db, analysis_id)
 
 
-def _finding_origin(segregation_rows, members: dict) -> str | None:
-    from backend.app.application.triage import parental_origin
+def _finding_origin(segregation_rows, members: dict, limits) -> str | None:
+    from backend.app.application.triage import origin_with_reads
 
-    genotypes = {}
+    genotypes, reads = {}, {}
     for row in segregation_rows:
         relation = str(getattr(members.get(row.pedigree_member_id), "relationship_to_proband", "") or "").upper().removeprefix("BIOLOGICAL_")
         if relation in {"MOTHER", "FATHER"}:
-            genotypes[relation] = row.genotype
-    origin = parental_origin(genotypes.get("MOTHER"), genotypes.get("FATHER")) if genotypes else None
+            genotypes[relation], reads[relation] = row.genotype, row.metadata_json or {}
+    origin = origin_with_reads(genotypes.get("MOTHER"), genotypes.get("FATHER"), reads.get("MOTHER"), reads.get("FATHER"), limits) if genotypes else None
     return origin if origin in ORIGIN_TEXT else None
 
 
@@ -807,7 +815,7 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
         for step in db.scalars(
             select(WorkflowStep).where(
                 WorkflowStep.analysis_id == analysis_id,
-                WorkflowStep.step_id.in_(("validate_input", "normalize", "annotate", "population")),
+                WorkflowStep.step_id.in_(("validate_input", "normalize", "annotate", "population", "build_evidence")),
             )
         )
     }
@@ -853,6 +861,13 @@ def _excluded_record_disclosure(db: Session, analysis_id) -> str:
             f" For {unreadable} variant(s) the population frequency source record could not be read; their "
             "frequency is treated as unknown (not absent) and frequency-based criteria were left to the reviewer."
         )
+    if (steps.get("population") or {}).get("population_data_available") is False and (steps.get("population") or {}).get("scientific_limitation"):
+        parts.append(" The population frequencies could not be read during this analysis; how common a variant is was decided by the reviewer.")
+    failed = sorted({str(x.get("resource_capability") or "") for x in (steps.get("build_evidence") or {}).get("provider_limitations") or []
+                     if isinstance(x, dict) and str(x.get("code") or "").endswith("_FAILED")})
+    if failed:
+        parts.append(f" A source gave no answer for some variants of this analysis ({', '.join(_humanize(f) for f in failed if f) or 'see the analysis record'}); "
+                     "the reviewer was told which.")
     return "".join(parts)
 
 
@@ -951,6 +966,9 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
     }
     reportability_complete, reportability_errors = final_reportability_state(db, analysis.id)
     sample_calls = get_analysis_sample_calls(db, analysis.id, [cls.variant_id for cls in latest_rows])
+    from backend.app.domain.read_support import laboratory_read_limits
+
+    read_limits = laboratory_read_limits(db, analysis.id)
     for cls in latest_rows:
         decision = latest_decision(db, analysis.id, cls.variant_id)
         # Analytical reports retain the full reviewed variant set. Clinical reports
@@ -977,6 +995,9 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         contextual_evidence = [e for e in _evidence_summary(db, analysis.id, variant.id) if e.get("type") in {"PHENOTYPE", "GENE_DISEASE", "LITERATURE"}]
         sample_call = sample_calls.get(variant.id)
         segregation_rows = list(db.scalars(select(SegregationObservation).where(SegregationObservation.analysis_id == analysis.id, SegregationObservation.variant_id == variant.id).order_by(SegregationObservation.created_at)))
+        # The patient first, then the relatives by name: the order of storing differed from finding to finding.
+        segregation_rows.sort(key=lambda o: ((m := pedigree_member_by_id.get(o.pedigree_member_id)) is None, not (m and m.is_proband),
+                                             str(m.member_identifier) if m else ""))
         inheritance_rows = list(db.scalars(select(InheritanceAssessment).where(InheritanceAssessment.analysis_id == analysis.id, InheritanceAssessment.variant_id == variant.id).order_by(InheritanceAssessment.created_at.desc())))
         confirmation = db.scalar(select(ConfirmationRecord).where(ConfirmationRecord.analysis_id == analysis.id, ConfirmationRecord.variant_id == variant.id).order_by(ConfirmationRecord.version.desc()))
         followups = list(db.scalars(select(FollowUpPlan).where(FollowUpPlan.analysis_id == analysis.id, FollowUpPlan.variant_id == variant.id).order_by(FollowUpPlan.created_at.desc())))
@@ -1066,7 +1087,7 @@ def build_report_content(db: Session, analysis: Analysis, language: str, *, repo
         reported = (cls.metadata_json or {}).get("reported") or {}
         finding["conditions"] = _finding_conditions(contextual_evidence, reported)
         finding["recommendation"] = reported.get("recommendation")
-        finding["parental_origin"] = _finding_origin(segregation_rows, pedigree_member_by_id)
+        finding["parental_origin"] = _finding_origin(segregation_rows, pedigree_member_by_id, read_limits)
         if finding["parental_origin"] == "DE_NOVO_CANDIDATE" and _parentage_doubtful(db, analysis.id):
             finding["parental_origin"] = "DE_NOVO_PARENTS_DOUBTFUL"
         if include_full_evidence:
@@ -1505,7 +1526,7 @@ h2,h3 {{ page-break-after:avoid; }} tr,.result {{ page-break-inside:avoid; }}
 {revision_html(content.get('revision'))}
 <h2>{'Final Result' if not bilingual else 'Final Result / النتيجة النهائية'}</h2>
 <div class='result'>{release_line}
-<p><strong>{html.escape(_result_headline(content.get('findings') or []))}</strong></p>
+<p><strong>{html.escape(result_summary(content))}</strong></p>
 {result_statement}</div>
 {_result_summary_html(content.get('findings') or [])}
 {signout_details}
@@ -1715,12 +1736,17 @@ def _applied_criteria(criteria: list[dict], applied_ids: set[str]) -> tuple[str,
     counted = applied_ids
     if not applied_ids:       # the reviewer chose the class: the criteria that the reviewer accepted are the ones to explain
         applied_ids = {str(c.get("criterion") or "").upper() for c in criteria if str(c.get("state") or "").upper() in {"ACCEPTED", "MODIFIED"}}
-    codes: dict[str, list[str]] = {"Evaluated and not met:": [], "Not evaluated:": []}
+    # A criterion that the software found and nobody used (the reviewer chose the class) is not "not met": PVS1 of a clear
+    # loss of function stood among the criteria that were not met.
+    unused = {"PROPOSED": "Found by the software, not used for this classification:",
+              "ACCEPTED": "Accepted, not counted for this classification:", "MODIFIED": "Accepted, not counted for this classification:"}
+    codes: dict[str, list[str]] = {**{name: [] for name in unused.values()}, "Evaluated and not met:": [], "Not evaluated:": []}
     for item in criteria:
         code = str(item.get("criterion") or "").upper()
         if code and code not in applied_ids:
-            open_one = str(item.get("state") or "").upper() in {"REQUIRES_REVIEW", "INSUFFICIENT_EVIDENCE", ""}
-            codes["Not evaluated:" if open_one else "Evaluated and not met:"].append(code)
+            state = str(item.get("state") or "").upper()
+            open_one = state in {"REQUIRES_REVIEW", "INSUFFICIENT_EVIDENCE", ""}
+            codes[unused.get(state) or ("Not evaluated:" if open_one else "Evaluated and not met:")].append(code)
     rows = "".join(_criterion_row(c, counted) for c in criteria if str(c.get("criterion") or "").upper() in applied_ids)
     return rows, "".join(f"<p class='small'><strong>{name}</strong> <span>{html.escape(', '.join(listed))}</span></p>" for name, listed in codes.items() if listed)
 
@@ -1747,19 +1773,31 @@ def _clinical_finding_html(title: str, text: str, genomic: str, transcript: str,
             + "</section>")
 
 
-def _secondary_findings_html(content: dict) -> str:
-    """A secondary finding that the laboratory decided to report and that is not among the findings above."""
-    printed = {str(f.get("variant_id")) for f in content.get("findings") or []}
+def reported_secondary(content: dict) -> list[dict[str, Any]]:
+    """The secondary findings that the laboratory decided to report and that are not among the findings for the indication."""
+    printed = {str(f.get("variant_id")) for f in content.get("findings") or [] if (f.get("reportability") or {}).get("disposition") == "REPORT"}
     names = content.get("secondary_variants") or {}
-    rows = []
-    for row in content.get("secondary_findings") or []:
-        if not isinstance(row, dict) or str(row.get("variant_id")) in printed:
-            continue
-        about = names.get(str(row.get("variant_id"))) or {}
-        rows.append(f"<tr><td>{html.escape(str(about.get('gene') or '-'))}</td><td>{_unbroken(str(about.get('name') or '-'))}</td>"
-                    f"<td>{html.escape(str(about.get('classification') or '-'))}</td><td>{html.escape(str(row.get('rationale') or '-'))}</td></tr>")
+    return [{**(names.get(str(row.get("variant_id"))) or {}), "variant_id": str(row.get("variant_id")), "rationale": row.get("rationale")}
+            for row in content.get("secondary_findings") or [] if isinstance(row, dict) and str(row.get("variant_id")) not in printed]
+
+
+def _secondary_findings_html(content: dict) -> str:
+    rows = [f"<tr><td>{html.escape(str(row.get('gene') or '-'))}</td><td>{_unbroken(str(row.get('name') or '-'))}</td>"
+            f"<td>{html.escape(str(row.get('classification') or '-'))}</td><td>{html.escape(str(row.get('rationale') or '-'))}</td></tr>"
+            for row in reported_secondary(content)]
     return ("<h2>Secondary findings</h2><table><thead><tr><th>Gene</th><th>Variant</th><th>Classification</th><th>Basis</th></tr></thead>"
             f"<tbody>{''.join(rows)}</tbody></table>") if rows else ""
+
+
+def result_summary(content: dict) -> str:
+    """The answer of the whole report in one line: for the head of the page and for the hospital's system."""
+    line = _result_headline(content.get("findings") or [])
+    number = len(reported_secondary(content))
+    if not number:
+        return line
+    if not any((f.get("reportability") or {}).get("disposition") == "REPORT" for f in content.get("findings") or []):
+        line = "Result: no reportable variant for the indication"
+    return f"{line}. Secondary findings reported: {number}"
 
 
 USUAL_SOURCES = {"CLINICAL_DATABASE": "NCBI ClinVar", "CLINGEN_GENE_DISEASE_VALIDITY": "ClinGen Gene-Disease Validity",
@@ -2018,7 +2056,9 @@ def _coverage_gap_statement(gaps: dict) -> str:
     parts = []
     if below:
         listed = ", ".join(f"{g['gene']} ({g['pct_bases_at_min_depth']:.1f}% ≥{g.get('min_depth')}x)" for g in below[:50])
-        parts.append(f"Genes below the coverage threshold ({gaps.get('threshold_pct')}%): {listed}.")
+        more = f" The list is cut here: {len(below)} genes are below it in all; the laboratory can name the others." if len(below) > 50 else ""
+        parts.append(f"Genes below the coverage threshold ({gaps.get('threshold_pct')}%): {listed}.{more}")
     if missing:
-        parts.append("No coverage reported for: " + ", ".join(missing[:50]) + ".")
+        more = f" The list is cut here: {len(missing)} genes have no value in all; the laboratory can name the others." if len(missing) > 50 else ""
+        parts.append("No coverage reported for: " + ", ".join(missing[:50]) + "." + more)
     return " ".join(parts) or "All genes in scope met the coverage threshold."

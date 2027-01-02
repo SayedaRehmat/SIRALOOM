@@ -5,6 +5,16 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end -}}
 {{- define "siraloom.secretName" -}}{{ default (printf "%s-secrets" (include "siraloom.fullname" .)) .Values.existingSecret }}{{- end -}}
+{{- /* The address of a hospital's own database holds its password: always from a Secret. */ -}}
+{{- define "siraloom.databaseSecret" -}}
+{{- if .Values.database.externalUrl }}{{ include "siraloom.fullname" . }}-database
+{{- else }}{{ required "database.bundled=false needs database.externalUrl, or an existingSecret with the key DATABASE_URL" .Values.existingSecret }}{{ end }}
+{{- end -}}
+{{- /* A volume size such as 500Gi, 1.5Ti or 2T as a number of GB; 0 when it is written in another way. */ -}}
+{{- define "siraloom.sizeInGb" -}}
+{{- $n := regexFind "^[0-9.]+" . | default "0" | float64 -}}
+{{- if hasSuffix "Ti" . }}{{ mulf $n 1024 }}{{ else if hasSuffix "T" . }}{{ mulf $n 1000 }}{{ else if or (hasSuffix "Gi" .) (hasSuffix "G" .) }}{{ $n }}{{ else }}0{{ end }}
+{{- end -}}
 {{- define "siraloom.dataClaim" -}}{{ default (printf "%s-data" (include "siraloom.fullname" .)) .Values.storage.data.existingClaim }}{{- end -}}
 {{- define "siraloom.refClaim" -}}{{ default (printf "%s-references" (include "siraloom.fullname" .)) .Values.storage.references.existingClaim }}{{- end -}}
 {{- define "siraloom.image" -}}{{ .root.Values.image.registry }}/{{ .name }}:{{ .root.Values.image.tag }}{{- end -}}
@@ -20,7 +30,7 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
   value: "postgresql+psycopg://siraloom:$(POSTGRES_PASSWORD)@{{ include "siraloom.fullname" . }}-postgres:5432/siraloom"
 {{- else }}
 - name: DATABASE_URL
-  value: {{ required "database.externalUrl is required when database.bundled=false" .Values.database.externalUrl | quote }}
+  valueFrom: { secretKeyRef: { name: {{ include "siraloom.databaseSecret" . }}, key: DATABASE_URL } }
 {{- end }}
 - name: REDIS_URL
   value: "redis://:$(REDIS_PASSWORD)@{{ include "siraloom.fullname" . }}-redis:6379/0"

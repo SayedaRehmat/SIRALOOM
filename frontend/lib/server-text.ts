@@ -48,5 +48,5 @@ export function refusalText(body: any, status: number): string {
     : Array.isArray(detail) ? detail.map(fieldRefusal)
     : detail?.message ? [detail.message, ...(Array.isArray(detail.issues) ? detail.issues.map((item: any) => item?.message) : [])]
     : detail ? [JSON.stringify(detail)] : [];
-  return parts.filter(Boolean).map(errorText).join(" · ") || `HTTP ${status}`;
+  return parts.filter(Boolean).map(errorText).join(" · ") || (status >= 500 ? `${errorText("The server had a fault with this request. What was saved before is safe. Try again in a minute. If it stays so, tell your administrator")} (HTTP ${status})` : `HTTP ${status}`);
 }

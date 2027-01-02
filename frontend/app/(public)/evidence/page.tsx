@@ -34,9 +34,9 @@ export default function Evidence() {
 
         <section className="section"><div className="sl-wrap ev-split">
           <div><h2>{L("100 published patients", "100 مريض منشور")}</h2>
-            <p className="body">{L("Drawn at random from the GA4GH Phenopacket Store. Their variants and findings were placed into public Genome in a Bottle exomes. SIRALOOM found all 117 disease-causing variants. The causal gene was among the first five in 80 of the 100 patients.",
-              "اختيروا عشوائيًا من GA4GH Phenopacket Store، ووُضعت متغيراتهم وعلاماتهم في إكسومات عامة من Genome in a Bottle. عثر SIRALOOM على المتغيرات المسببة للمرض كلها وعددها 117. وكان الجين المسبب ضمن أول خمسة لدى 80 من 100 مريض.")}</p></div>
-          <div className="bars">{PATIENTS.map(({ value, text }) => <div key={value}><span>{T(text)}</span><b>{value}</b><i style={{ inlineSize: `${value}%` }} /></div>)}</div>
+            <p className="body">{L("Drawn at random from the GA4GH Phenopacket Store. Their variants and findings were placed into public Genome in a Bottle exomes. SIRALOOM found all 117 disease-causing variants.",
+              "اختيروا عشوائيًا من GA4GH Phenopacket Store، ووُضعت متغيراتهم وعلاماتهم في إكسومات عامة من Genome in a Bottle. عثر SIRALOOM على المتغيرات المسببة للمرض كلها وعددها 117.")}</p></div>
+          <dl className="times">{PATIENTS.map(({ value, text }) => <div key={text[0]}><dt>{T(value)}</dt><dd>{T(text)}</dd></div>)}</dl>
         </div></section>
 
         <section className="section"><div className="sl-wrap ev-split">
@@ -51,8 +51,8 @@ export default function Evidence() {
         <section className="section"><div className="sl-wrap">
           <h2>{L("Six cases, from VCF to signed report", "ست حالات، من الملف إلى التقرير الموقّع")}</h2>
           <div className="ev-table"><table>
-            <thead><tr><th>{L("File", "الملف")}</th><th>{L("Causal gene", "الجين المسبب")}</th><th>{L("Rank", "الترتيب")}</th><th>{L("Finding", "النتيجة")}</th></tr></thead>
-            <tbody>{CASES.map(([file, gene, pmid, place, shown]) => <tr key={gene}><td>{T(file)}</td><td dir="ltr" className="start"><strong>{gene}</strong> <a href={`https://pubmed.ncbi.nlm.nih.gov/${pmid}/`} target="_blank" rel="noopener">PMID {pmid}</a></td><td data-label={L("Rank", "الترتيب")}>{place}</td><td>{T(shown)}</td></tr>)}</tbody>
+            <thead><tr><th>{L("File", "الملف")}</th><th>{L("Causal gene", "الجين المسبب")}</th><th>{L("Finding", "النتيجة")}</th></tr></thead>
+            <tbody>{CASES.map(([file, gene, pmid, place, shown]) => <tr key={gene}><td>{T(file)}</td><td dir="ltr" className="start"><strong>{gene}</strong> <a href={`https://pubmed.ncbi.nlm.nih.gov/${pmid}/`} target="_blank" rel="noopener">PMID {pmid}</a></td><td>{T(shown)}</td></tr>)}</tbody>
           </table></div>
           <dl className="times">{TIMES.map(({ value, text }) => <div key={text[0]}><dt>{T(value)}</dt><dd>{T(text)}</dd></div>)}</dl>
           <p className="body">{L("One server with 16 processors.", "خادم واحد به 16 معالجًا.")} {T(HOW_MEASURED)} {L("Public genomes with the variants of published patients.", "جينومات عامة وُضعت فيها متغيرات مرضى منشورين.")}</p>

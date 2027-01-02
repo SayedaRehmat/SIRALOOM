@@ -84,6 +84,14 @@ def _existing_message(db: Session, organization_id: UUID, direction: str, contro
         IntegrationMessage.control_id == control_id))
 
 
+def _forget_refusal(db: Session, organization_id: UUID, control_id: str) -> None:
+    """After a rollback the earlier refusal of this message is back; the new one takes its place."""
+    earlier = _existing_message(db, organization_id, "INBOUND", control_id)
+    if earlier is not None and earlier.status == "REJECTED":
+        db.delete(earlier)
+        db.flush()
+
+
 def case_priority_of_order(value: str | None) -> str | None:
     """URGENT/ROUTINE for an HL7 (S, A, R, T...) or FHIR (stat, asap, urgent, routine) priority; None when not given."""
     code = str(value or "").strip().upper()
@@ -268,6 +276,7 @@ def _receive_hl7_order(db: Session, *, credential, text: str) -> tuple[str, str]
                                           text=_accepted_text(order, case)), "AA"
     except (hl7v2.HL7ParseError, OrderRejected) as exc:
         db.rollback()
+        _forget_refusal(db, credential.organization_id, message.control_id)
         row.status, row.error = "REJECTED", str(exc)
         ack, code = hl7v2.acknowledgement(message, code="AE", text=str(exc), control_id=ack_id), "AE"
     row.response = ack
@@ -302,8 +311,12 @@ def order_from_fhir_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         order = _order_from_fhir_bundle(bundle)
     except (AttributeError, TypeError, IndexError, KeyError) as exc:
         raise OrderRejected(f"The FHIR Bundle does not have the expected structure ({type(exc).__name__}: {exc})") from exc
-    if "\\u0000" in json.dumps(bundle):
+    text = json.dumps(bundle, ensure_ascii=False)
+    if "\\u0000" in text:
         raise OrderRejected("The bundle holds a character that cannot be stored (NUL)")
+    if any("\ud800" <= c <= "\udfff" for c in text):
+        # Stored, it would make the database refuse the list of all cases.
+        raise OrderRejected("The bundle holds half of a character (a broken emoji, for example); send it as complete UTF-8 text")
     patient, specimen = order["patient"], order["specimen"]
     texts = {"ServiceRequest.identifier": order["placer_order_number"], "ServiceRequest.code": order["test"]["code"],
              "ServiceRequest.code.system": order["test"]["system"], "ServiceRequest.code.display": order["test"]["text"],
@@ -445,6 +458,7 @@ def _receive_fhir_order(db: Session, *, credential, bundle: dict[str, Any]) -> t
         result, status = outcome("information", _accepted_text(order, case)), 201
     except OrderRejected as exc:
         db.rollback()
+        _forget_refusal(db, credential.organization_id, control_id)
         row.status, row.error = "REJECTED", str(exc)
         result, status = outcome("error", str(exc)), 422
     row.response = json.dumps(result)
@@ -479,6 +493,11 @@ def queue_result(db: Session, report) -> Any | None:
     control_id = f"SLR{str(report.id).replace('-', '')[:20].upper()}"
     if _existing_message(db, case.organization_id, "OUTBOUND", control_id) is not None:
         return None
+    # An earlier result that still waits for the connection would arrive after this one and take its place at the hospital.
+    for waiting in db.scalars(select(IntegrationMessage).where(
+            IntegrationMessage.direction == "OUTBOUND", IntegrationMessage.case_id == case.id,
+            IntegrationMessage.status.in_(("PENDING", "FAILED"))).with_for_update()):
+        waiting.status, waiting.next_attempt_at, waiting.updated_at = "SUPERSEDED", None, _now()
     content = report.content_json or {}
     pdf = _signed_pdf_bytes(db, report) if delivery.get("include_pdf", True) else None
     if delivery.get("format") == "FHIR_BUNDLE":
@@ -511,7 +530,8 @@ def _signed_pdf_bytes(db: Session, report) -> bytes | None:
         return None
     try:
         store = artifact_store_for_organization(db, organization_id=case.organization_id)
-        return store.read_bytes(artifact.storage_uri)
+        data = store.read_bytes(artifact.storage_uri)
+        return data if hashlib.sha256(data).hexdigest() == report.signed_sha256 else None
     except Exception:  # the PDF is optional in the message; the report reference is always sent
         return None
 

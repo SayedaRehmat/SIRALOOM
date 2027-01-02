@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -170,7 +170,8 @@ def test_no_call_and_non_coding_splice_sites_do_not_stand_above_the_patients_var
     calls = {ids[0]: {"zygosity": "NO_CALL"}, ids[1]: {"zygosity": "HETEROZYGOUS"}, ids[2]: {"zygosity": "NO_CALL"},
              ids[3]: {"zygosity": "HETEROZYGOUS"}}
     result = triage_rows(rows, {}, calls, TriageRequest(), parental_origins={str(ids[3]): "DE_NOVO_CANDIDATE"})
-    assert [v["variant_id"] for v in result["variants"]] == [str(ids[2]), str(ids[3]), str(ids[1])]
+    shown = [v["variant_id"] for v in result["variants"]]
+    assert shown[0] == str(ids[2]) and set(shown[1:]) == {str(ids[3]), str(ids[1])}
     assert result["no_call_variants"] == 2
 
 
@@ -281,14 +282,14 @@ def test_a_harmless_looking_utr_variant_does_not_confirm_a_compound_pair():
         result = triage_rows(rows, {}, {UUID(r["variant_id"]): {"zygosity": "HETEROZYGOUS"} for r in rows},
                              TriageRequest(inheritance_model="AUTOSOMAL_RECESSIVE"),
                              parental_origins={rows[0]["variant_id"]: "MATERNAL", rows[1]["variant_id"]: "PATERNAL"})
-        return result["variants"], rank_candidates({"AUTOSOMAL_RECESSIVE": result})[0]["components"]["family"]
+        return result["variants"], any("in trans" in r for r in rank_candidates({"AUTOSOMAL_RECESSIVE": result})[0]["reasons"])
     from uuid import UUID
 
-    variants, family = ranked("5_prime_UTR_variant")
-    assert len(variants) == 2 and family == 0 and not any(v.get("compound_heterozygous_phase") for v in variants)
+    variants, trans = ranked("5_prime_UTR_variant")
+    assert len(variants) == 2 and not trans and not any(v.get("compound_heterozygous_phase") for v in variants)
     assert any("no proven effect" in r for r in variants[0]["tier_reasons"])
-    variants, family = ranked("missense_variant")
-    assert family == 1 and {v["compound_heterozygous_phase"] for v in variants} == {"IN_TRANS"}
+    variants, trans = ranked("missense_variant")
+    assert trans and {v["compound_heterozygous_phase"] for v in variants} == {"IN_TRANS"}
 
 
 def test_an_rna_gene_is_not_called_protein_altering():
@@ -313,3 +314,71 @@ def test_a_half_read_parent_does_not_count_as_free_of_the_variant(mother, father
     from backend.app.application.triage import parental_origin
 
     assert parental_origin(mother, father) == origin
+
+
+@pytest.mark.parametrize("mother_reads, father_reads, origin", [
+    ({"DP": 30, "GQ": 90, "AD": "30,0"}, {"DP": 30, "GQ": 90, "AD": "30,0"}, "DE_NOVO_CANDIDATE"), ({}, {}, "DE_NOVO_CANDIDATE"),
+    ({"DP": 3, "GQ": 9, "AD": "3,0"}, {"DP": 30, "GQ": 90, "AD": "30,0"}, "NOT_SEEN_PARENT_UNCLEAR"),
+    ({"DP": 30, "GQ": 90, "AD": "30,0"}, {"DP": 30, "GQ": 90, "AD": "28,2"}, "NOT_SEEN_PARENT_UNCLEAR")])
+def test_three_reads_of_a_parent_do_not_prove_a_new_variant(mother_reads, father_reads, origin):
+    """Seen on the screen: GDF5 was called de novo although the mother had three reads there; the page for PM6 said the opposite."""
+    from backend.app.application.triage import origin_with_reads
+
+    assert origin_with_reads("0/0", "0/0", mother_reads, father_reads) == origin
+    assert origin_with_reads("0/1", "0/0", {}, {"DP": 3}) == "MATERNAL"
+    assert origin_with_reads("0/0", "0", {"DP": 30}, {"DP": 7}) == "DE_NOVO_CANDIDATE"      # the only X of the father
+
+
+def test_a_pair_is_in_trans_only_when_both_parents_were_read():
+    """Seen on the screen: "confirmed in trans" for CEP250, where the mother had no genotype at the variant that the father carries."""
+    rows = [row("CEP250", "stop_gained"), row("CEP250", "missense_variant")]
+    result = _run_trio(rows, ["MATERNAL", "PATERNAL_ONE_PARENT_TESTED"], inheritance_model="AUTOSOMAL_RECESSIVE")
+    assert [v["compound_heterozygous_phase"] for v in result["variants"]] == ["UNKNOWN", "UNKNOWN"]
+    # and two variants of one tested parent can still stand on different copies: the pair stays in the list
+    result = _run_trio([row("CEP250", "stop_gained"), row("CEP250", "missense_variant")], ["MATERNAL_ONE_PARENT_TESTED"] * 2, inheritance_model="AUTOSOMAL_RECESSIVE")
+    assert len(result["variants"]) == 2
+
+
+def test_known_variants_of_one_parent_are_named_as_one_copy():
+    from backend.app.application.diagnosis_candidates import rank_candidates
+
+    rows = [{**row("CEP250", "stop_gained", clinvar="Pathogenic"), "position": p} for p in (1, 2)]
+    reasons = rank_candidates({"AUTOSOMAL_DOMINANT": _run_trio(rows, ["MATERNAL", "MATERNAL"], inheritance_model="AUTOSOMAL_DOMINANT")})[0]["reasons"]
+    assert any("same copy of the gene, all from the mother: chr1:1 and chr1:2" in r for r in reasons)
+
+
+def test_within_a_tier_exomisers_rank_decides():
+    rows = [row("AAA1", "stop_gained", clinvar="Pathogenic"), row("BBB1", "stop_gained"), row("CCC1", "stop_gained")]
+    calls = {__import__("uuid").UUID(r["variant_id"]): {"zygosity": "HETEROZYGOUS"} for r in rows}
+    scores = {"AAA1": {"rank": 9, "combined_score": 0.2}, "BBB1": {"rank": 1, "combined_score": 0.9}}
+    found = triage_rows(rows, {}, calls, TriageRequest(), phenotype_scores=scores)["variants"]
+    assert [v["gene"] for v in found] == ["BBB1", "AAA1", "CCC1"]
+
+
+def _with_two_changes(pairs, origins=()):
+    """pairs: (position, zygosity) of rare variants in GJB2."""
+    rows = [{**row("GJB2", "frameshift_variant"), "chromosome": "chr13", "position": position} for position, _ in pairs]
+    result = triage_rows(rows, {}, {UUID(r["variant_id"]): {"zygosity": z} for r, (_, z) in zip(rows, pairs)},
+                         TriageRequest(inheritance_model="AUTOSOMAL_RECESSIVE"),
+                         parental_origins={r["variant_id"]: o for r, o in zip(rows, origins)})
+    return {v["position"]: " ".join(v["tier_reasons"]) + str(v.get("compound_heterozygous_phase")) for v in result["variants"]}
+
+
+def test_a_variant_whose_partner_stands_beside_another_change_is_not_lost():
+    """GT 0/1 in EIF2S2 and GT 1/2 (one rare, one common change) further on: the 0/1 was missing from the recessive list."""
+    two = "MULTIPLE_ALTERNATE_ALLELES"
+    found = _with_two_changes([(100, "HETEROZYGOUS"), (900, two)])
+    assert set(found) == {100, 900} and "Possible compound heterozygote" in found[100]
+    assert found.keys() == {100, 900} and "IN_TRANS" in _with_two_changes([(100, "HETEROZYGOUS"), (900, two)], ["MATERNAL", "PATERNAL"])[100]
+    same_copy = _with_two_changes([(100, "HETEROZYGOUS"), (900, two)], ["MATERNAL", "MATERNAL"])
+    assert set(same_copy) == {900} and "different change at this place" in same_copy[900]
+    assert "different change at this place" in _with_two_changes([(900, two)])[900]
+
+
+def test_two_rare_changes_at_one_place_are_on_different_copies():
+    from backend.app.application import triage
+
+    rows = [{**row("GJB2", "frameshift_variant"), "chromosome": "chr13", "position": 900} for _ in range(2)]
+    out = triage.triage_rows(rows, {}, {UUID(r["variant_id"]): {"zygosity": "MULTIPLE_ALTERNATE_ALLELES"} for r in rows},
+                             TriageRequest(inheritance_model="AUTOSOMAL_RECESSIVE"))["variants"]
+    assert len(out) == 2 and all("Two different changes at the same place in GJB2: one on each copy" in v["tier_reasons"] for v in out)

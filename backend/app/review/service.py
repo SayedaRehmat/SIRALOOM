@@ -389,6 +389,8 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         db, analysis=analysis, variant=variant, gene=gene, normalized=normalized, population=population, members=pedigree_members, observations=segregation_rows, assessments=assessments,
         evidence=evidence, phenotypes=phenotypes, qc_observations=qc_observations, limits=laboratory_read_limits(db, analysis_id)))
 
+    of_parents = [(r, o) for o in segregation_rows for r in [str(member_by_id[o.pedigree_member_id].relationship_to_proband or "").upper().removeprefix("BIOLOGICAL_")]
+                  if r in {"MOTHER", "FATHER"}]
     names = {u.id: u.display_name or u.email for u in db.scalars(select(User).where(User.id.in_({x.reviewer_id for x in actions})))} if actions else {}
     return {
         "analysis_id": str(analysis_id),
@@ -412,8 +414,7 @@ def get_review_bundle(db: Session, *, analysis_id: UUID, variant_id: UUID) -> di
         "draft": _advice(db, failed, "draft", None, lambda: draft_facts(
             shown=display_fields(db, analysis_id, [variant_id]).get(variant_id, {}), call=sample_call, population=population,
             scores={**(normalized.get("computational") or {}), **(normalized.get("splice") or {})}, clinvar=_clinvar_class(db, analysis_id, variant_id),
-            relations={r: o.genotype for o in segregation_rows for r in [str(member_by_id[o.pedigree_member_id].relationship_to_proband or "").upper().removeprefix("BIOLOGICAL_")]
-                       if r in {"MOTHER", "FATHER"}},
+            relations={r: o.genotype for r, o in of_parents}, reads={r: o.metadata_json or {} for r, o in of_parents}, limits=laboratory_read_limits(db, analysis_id),
             trio_status=next((q.status for q in reversed(qc_observations) if q.metric_name == "TRIO_MENDELIAN_ERROR_RATE"), None),
             evidence=evidence, criteria=counting, result=classification.result if classification else None,
             findings=findings_listed(evidence, phenotypes, pedigree_members))),
@@ -700,7 +701,7 @@ def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, r
     The approved record stays as it was; a new version is opened. The reportability decision and any draft
     report point to the old version, so both must be made again and cannot be signed by accident.
     """
-    from backend.app.infrastructure.db.models import Report
+    from backend.app.review.signed import signature_refusal
 
     require_reviewer(reviewer)
     if not reason.strip():
@@ -709,8 +710,8 @@ def reopen_classification(db: Session, *, analysis_id: UUID, variant_id: UUID, r
     if analysis is None:
         raise ReviewError("Analysis not found")
     _require_analysis_variant(db, analysis, variant_id)
-    if db.scalar(select(Report.id).where(Report.analysis_id == analysis_id, Report.status == "FINAL").limit(1)):
-        raise ReviewError("The report is signed. Start a reanalysis to change the class; it will replace the signed report.")
+    if refusal := signature_refusal(db, analysis_id):
+        raise ReviewError(refusal)
     current = db.scalar(
         select(Classification)
         .where(Classification.analysis_id == analysis_id, Classification.variant_id == variant_id)
@@ -771,6 +772,10 @@ def review_criterion(
         raise ReviewError("Analysis not found")
     _require_analysis_variant(db, analysis, variant_id)
 
+    status = db.scalar(select(Classification.review_status).where(
+        Classification.analysis_id == analysis_id, Classification.variant_id == variant_id).order_by(Classification.version.desc()).limit(1))
+    if status == ReviewStatus.APPROVED:
+        raise ReviewConflictError("The class is approved. Open it again to change a criterion")
     assessment = db.scalar(
         select(ACMGAssessment)
         .where(
@@ -784,7 +789,7 @@ def review_criterion(
         raise ReviewError("ACMG assessment not found")
     if assessment.review_version != mutation.expected_version:
         raise ReviewConflictError(
-            f"Review version conflict: expected {mutation.expected_version}, current {assessment.review_version}"
+            CHANGED_MEANWHILE
         )
 
     if db.get(Variant, variant_id) is None:
@@ -958,7 +963,8 @@ def _refresh_classification_after_criterion_review(
         return
 
     try:
-        result = ACMGEngine().classify(combined)
+        rules = next((a["combining_rules"] for row in assessment_rows if (a := row.automated_assessment or {}).get("combining_rules")), None)
+        result = ACMGEngine(rules=rules).classify(combined)
     except ValueError as exc:
         needs_reassessment(str(exc))
         return
@@ -1067,7 +1073,7 @@ def approve_classification(
         )
     if current.review_version != expected_version:
         raise ReviewConflictError(
-            f"Classification review version conflict: expected {expected_version}, current {current.review_version}"
+            CHANGED_MEANWHILE
         )
     from backend.app.domain.laboratory_policy import independent_review_required
 
@@ -1178,7 +1184,7 @@ def request_more_evidence(
         raise ReviewError("Classification not found")
     if current.review_version != expected_version:
         raise ReviewConflictError(
-            f"Classification review version conflict: expected {expected_version}, current {current.review_version}"
+            CHANGED_MEANWHILE
         )
     before = _classification_dict(current)
     current.review_status = ReviewStatus.MORE_EVIDENCE
@@ -1228,17 +1234,30 @@ def _next_review_sequence(db: Session, analysis_id: UUID, variant_id: UUID) -> i
     return int(latest or 0) + 1
 
 
+# Two people decided at the same time: the second one is told in plain words.
+CHANGED_MEANWHILE = "Somebody else changed this while you were working. Nothing of yours was saved. Open the variant again and look at the new decision first"
+
 # Pairs that count one observation twice, or that contradict each other. Shown to the reviewer; nothing is changed for them.
 COUNTED_TWICE = (
     ("PS2", "PM6", "PS2 is a new variant with confirmed parents, PM6 the same without confirmation: use one of them"),
     ("PVS1", "PM4", "both describe the damaged protein: use PVS1 alone"),
     ("PVS1", "PP3", "a prediction score is already part of PVS1: use PVS1 alone"),
+    ("PM1", "PM5", "use both only when each rests on its own evidence, not on the same known variants"),
+    ("PM1", "PP2", "use both only when each rests on its own evidence, not on the same missing harmless changes"),
 )
 CONTRADICTING = (("PP3", "BP4"), ("PP1", "BS4"), ("PS3", "BS3"), ("PM2", "BA1"), ("PM2", "BS1"), ("PP2", "BP1"), ("PM1", "BP3"))
 
 
-def combination_notes(criteria: set[str]) -> list[str]:
-    return [*(f"{a} and {b} are both counted: {why}" for a, b, why in COUNTED_TWICE if {a, b} <= criteria),
+# Together at most this many points: Pejaver et al. 2022 (strong) and Biesecker et al. 2024.
+LIMITED_TOGETHER = (("PP3", "PM1", 4, "ClinGen allows them at most strong (4 points) together, because both look at the same part of the protein"),
+                    ("PP1", "PP4", 5, "ClinGen allows at most 5 points for them together, because both show that this gene is the cause"))
+
+
+def combination_notes(criteria: set[str], points: dict[str, int] | None = None) -> list[str]:
+    points = points or {}
+    return [*(f"{a} and {b} have {points[a] + points[b]} points together: {why}" for a, b, limit, why in LIMITED_TOGETHER
+              if {a, b} <= criteria and {a, b} <= points.keys() and points[a] + points[b] > limit),
+            *(f"{a} and {b} are both counted: {why}" for a, b, why in COUNTED_TWICE if {a, b} <= criteria),
             *(f"{a} and {b} contradict each other: check which one is right" for a, b in CONTRADICTING if {a, b} <= criteria)]
 
 
@@ -1248,7 +1267,7 @@ def _review_points(rows) -> dict:
     Rejected criteria are excluded; accepted/modified criteria use the reviewer's final
     assessment; untouched criteria count only when the automated assessment proposed them as met.
     """
-    from backend.app.acmg.points import summarize_points
+    from backend.app.acmg.points import STRENGTH_POINTS, summarize_points
 
     counted: list[CriterionAssessment] = []
     for row in rows:
@@ -1269,7 +1288,8 @@ def _review_points(rows) -> dict:
             status="PROPOSED",
         ))
     try:
-        return {**summarize_points(counted).as_dict(), "combination_notes": combination_notes({c.criterion for c in counted})}
+        return {**summarize_points(counted).as_dict(), "combination_notes": combination_notes(
+            {c.criterion for c in counted}, {c.criterion: STRENGTH_POINTS.get(c.strength, 0) for c in counted})}
     except ValueError as exc:
         return {"method": "TAVTIGIAN_2020_POINTS", "error": str(exc)}
 

@@ -27,6 +27,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from backend.app.adapters.tabix_result import why_it_failed
+
 HGMD_CLASSES = {
     "DM": "Disease-causing mutation",
     "DM?": "Likely disease-causing mutation (questionable)",
@@ -132,8 +134,8 @@ class HGMDProfessionalVCFProvider:
                                       check=False, capture_output=True, text=True, timeout=30)
             except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
                 raise HGMDProviderError("tabix is unavailable or timed out for the HGMD VCF") from exc
-            if proc.returncode not in (0, 1) and "could not" not in proc.stderr.lower():
-                raise HGMDProviderError(proc.stderr.strip() or "tabix failed on the HGMD VCF")
+            if failure := why_it_failed(proc.returncode, proc.stderr):
+                raise HGMDProviderError(f"The HGMD file could not be read: {failure}")
             if proc.stdout.strip():
                 lines = proc.stdout.splitlines()
                 break

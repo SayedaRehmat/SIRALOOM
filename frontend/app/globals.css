@@ -821,7 +821,7 @@ tbody tr.selected { background: var(--sl-surface); }
 .operations-notification-list article > p { margin: 0; font-size: 10px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
 .operations-notification-list article > small { font-size: 9px; color: var(--muted); }
 .operations-notification-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 2px; }
-.operations-notification-actions .text-button { margin: 0; padding: 0; font-size: 10px; }
+.operations-notification-actions .text-button { margin: 0; padding: 0; min-height: 24px; font-size: 11px; }
 .operations-capacity-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; }
 .operations-capacity-summary div { display: grid; gap: 2px; }
 .operations-capacity-roots article { align-content: start; }
@@ -979,7 +979,7 @@ details.clinical-card > summary { cursor: pointer; font-weight: 600; }
   .siraloom-workspace .panel { min-width: 0; }
   .siraloom-workspace .panel code, .readiness-row > * { min-width: 0; overflow-wrap: anywhere; }
   .readiness-row { grid-template-columns: minmax(0, 1fr); min-width: 0; }
-  .resources-qualification-version, .resources-qualification-version input { min-width: 0; max-width: 100%; }
+  .resources-qualification-version, .resources-qualification-version input { min-width: 0; max-width: 100%; box-sizing: border-box; }
 }
 button.fit{justify-self:start;width:auto;align-self:end}
 .recovery-codes{margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;columns:2;max-width:320px;font-size:14px;text-align:left}

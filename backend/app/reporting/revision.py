@@ -42,7 +42,7 @@ def describe_changes(before: dict | None, after: dict | None) -> list[str]:
     for key in (k for k in new if k in old):
         if new[key]["classification"] != old[key]["classification"]:
             changes.append(f"{new[key]['name']}: class changed from {_words(old[key]['classification'])} to {_words(new[key]['classification'])}")
-        elif new[key]["condition"] != old[key]["condition"]:
+        if new[key]["condition"] != old[key]["condition"]:
             changes.append(f"{new[key]['name']}: associated condition changed")
     return changes
 

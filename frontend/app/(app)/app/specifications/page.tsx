@@ -21,11 +21,17 @@ const LIST = new Set(["population_codes", "allowed_consequences"]);
 // Structured parameters, kept as JSON text while they are edited (graded predictor intervals, calibration provenance).
 const JSON_PARAMS = new Set(["intervals", "calibration"]);
 
+class NotANumber extends Error {}
+
 function parseValue(name: string, raw: string): unknown {
   if (JSON_PARAMS.has(name)) return JSON.parse(raw);
   if (LIST.has(name)) return raw.split(/[\s,;]+/).filter(Boolean);
   if (name === "lof_mechanism_established") return raw === "true";
-  if (CITED.has(name)) return name === "minimum_allele_number" ? Number.parseInt(raw, 10) : Number(raw);
+  if (CITED.has(name)) {
+    // "2,000" was read as 2, and "0,01" as nothing.
+    if (!(name === "minimum_allele_number" ? /^\d+$/.test(raw) : Number.isFinite(Number(raw)))) throw new NotANumber(name);
+    return Number(raw);
+  }
   return raw;
 }
 
@@ -75,7 +81,7 @@ function CriterionForm({ spec, code, onSaved }: { spec: Detail; code: string; on
     let parameters: Record<string, unknown>;
     try {
       parameters = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, parseValue(k, v.trim())]));
-    } catch { setError(t("specs.invalidJson")); return; }
+    } catch (e) { setError(e instanceof NotANumber ? t("assays.numberNeeded").replace("{metric}", prettyLabel(e.message)) : t("specs.invalidJson")); return; }
     const cited = Object.fromEntries(Object.entries(citations).filter(([k]) => k in parameters));
     try {
       const result = await apiJson(`/clingen/specifications/${spec.id}/criteria/${code}/configuration`, { method: "PUT", body: JSON.stringify({ parameters, citations: cited, reason }) });
@@ -131,7 +137,7 @@ export default function SpecificationsPage() {
   const load = async (filter = gene) => { setApplied(filter); setSpecs(await apiJson(`/clingen/specifications${filter ? `?gene=${encodeURIComponent(filter)}` : ""}`)); };
   const opened = useRef<HTMLHeadingElement>(null);
   // The details stand below the list: without this, "Open" seemed to do nothing.
-  const open = async (id: string) => { setSelected(await apiJson(`/clingen/specifications/${id}`)); window.setTimeout(() => opened.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 60); };
+  const open = async (id: string) => { if (selected?.id !== id) setApprovalReason(""); setSelected(await apiJson(`/clingen/specifications/${id}`)); window.setTimeout(() => opened.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 60); };
   useEffect(() => { load("").catch(e => setMessage(e instanceof Error ? e.message : String(e))); }, []);
   useLive(() => load(applied).catch(() => undefined), 30);
 
@@ -153,7 +159,7 @@ export default function SpecificationsPage() {
       <ExpertPanels onChanged={() => { setChanges(n => n + 1); void load(); }} />
       <section className="panel">
       <h2>{t("specs.allTitle")}</h2>
-      <form className="spec-filter" onSubmit={e => { e.preventDefault(); setSelected(null); load().catch(err => setMessage(String(err))); }}>
+      <form className="spec-filter" onSubmit={e => { e.preventDefault(); setSelected(null); load().catch(err => setMessage(err instanceof Error ? err.message : String(err))); }}>
         <label>{t("specs.gene")}<input value={gene} onChange={e => setGene(e.target.value)} placeholder="PAH" /></label>
         <button className="button">{t("specs.filter")}</button>
       </form>
@@ -167,7 +173,7 @@ export default function SpecificationsPage() {
               <td>{s.gene_scope.join(", ") === "*" ? t("specs.allOtherGenes") : s.gene_scope.join(", ")}</td>
               <td>{s.validated_for_automation ? t("specs.approved") : prettyLabel(s.validation_status)}</td>
               <td>{s.configured_criteria.join(", ") || "—"}</td>
-              <td><button className="button secondary" type="button" onClick={() => open(s.id).catch(e => setMessage(String(e)))}>{t("specs.select")}</button></td>
+              <td><button className="button secondary" type="button" onClick={() => open(s.id).catch(e => setMessage(e instanceof Error ? e.message : String(e)))}>{t("specs.select")}</button></td>
             </tr>
           ))}
         </tbody>

@@ -118,3 +118,23 @@ def test_the_laboratory_rules():
         "password_at_signing": False, "second_factor_required": True}
     with pytest.raises(LaboratoryPolicyError):
         _validate("SIGN_IN_SECURITY", {"password_at_signing": "yes", "second_factor_required": True})
+
+
+def test_a_colleague_with_a_second_step_can_accept_a_new_invitation(db, monkeypatch):
+    """Someone who left and is invited again: the page must ask for the code instead of refusing for ever."""
+    from fastapi import HTTPException
+
+    from backend.app.api.v1 import local_auth as api
+
+    credential = _credential()
+    _, _, codes = _on(credential)
+    db.add(credential)
+    db.commit()
+    monkeypatch.setattr(api, "_require_local_provider", lambda: None)
+    monkeypatch.setattr(api, "require_terms", lambda version: None)
+    monkeypatch.setattr(api, "accept_invitation_for_identity", lambda db, **k: {"role": "reviewer"})
+    answer = {"token": "x" * 24, "email": "a@lab.example", "password": "Northside-2026!"}
+    with pytest.raises(HTTPException) as refused:
+        api.accept_invitation(api.LocalInvitationAcceptance(**answer), None, db)
+    assert refused.value.status_code == 401 and refused.value.headers["X-Siraloom-Session-State"] == "SECOND_FACTOR"
+    assert api.accept_invitation(api.LocalInvitationAcceptance(**answer, code=codes[0]), None, db)["role"] == "reviewer"

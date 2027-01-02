@@ -39,8 +39,8 @@ class ACMG2015ClassificationEngine:
     framework = "ACMG/AMP"
     framework_version = "2015"
 
-    def __init__(self) -> None:
-        self._engine = ACMGEngine()
+    def __init__(self, rules: list | None = None) -> None:
+        self._engine = ACMGEngine(rules=rules)
 
     def classify(
         self, assessments: Sequence[CriterionAssessment]
@@ -68,7 +68,7 @@ class ClassificationEngineRouter:
         *,
         standard_engine: ClassificationEngine | None = None,
     ) -> None:
-        self._standard_engine = standard_engine or ACMG2015ClassificationEngine()
+        self._given_engine = standard_engine
 
     def select(self, specification: object) -> ClassificationEngineSelection:
         decision = detect_combination_method(specification)
@@ -76,7 +76,7 @@ class ClassificationEngineRouter:
         if decision.method == STANDARD_ACMG and decision.executable:
             return ClassificationEngineSelection(
                 decision=decision,
-                engine=self._standard_engine,
+                engine=self._given_engine or ACMG2015ClassificationEngine(decision.metadata.get("combining_rules")),
                 reason="Validated ACMG/AMP 2015 combination engine is available.",
             )
 

@@ -9,6 +9,30 @@
    "الملف غير مكتمل: ينتهي في منتصفه (البايت {1}). انسخه مرة أخرى من جهاز التسلسل أو من برنامج استدعاء المتغيرات. (Truncated BGZF)"
   ],
   [
+   "^The laboratory's database does not answer at the moment. What was saved before is safe; what you just sent was not saved. Try again in a minute. If it stays so, tell your administrator$",
+   "قاعدة بيانات المختبر لا تستجيب الآن. ما حُفظ من قبل سليم، وما أرسلته الآن لم يُحفظ. حاول مرة أخرى بعد دقيقة، وإن استمر ذلك فأبلغ المسؤول عن النظام"
+  ],
+  [
+   "^The server had a fault with this request. What was saved before is safe. Try again in a minute. If it stays so, tell your administrator$",
+   "حدث خلل في الخادم عند هذا الطلب. ما حُفظ من قبل سليم. حاول مرة أخرى بعد دقيقة، وإن استمر ذلك فأبلغ المسؤول عن النظام"
+  ],
+  [
+   "^Somebody else changed this while you were working. Nothing of yours was saved. Open the variant again and look at the new decision first$",
+   "غيّر شخص آخر هذا أثناء عملك. لم يُحفظ شيء مما كتبته. افتح المتغير من جديد وانظر إلى القرار الجديد أولًا"
+  ],
+  [
+   "^Not enough free disk space: about (\\S+) GB needed \\(of which (\\S+) GB is kept for analyses already queued or running\\), (\\S+) GB free\\..*$",
+   "المساحة المتاحة على القرص غير كافية: نحتاج نحو $1 غيغابايت (منها $2 محجوزة لتحليلات قيد الانتظار أو التشغيل) والمتاح $3. أرشف حالات قديمة أو وسّع القرص. لم يبدأ شيء ولم يُفقد شيء."
+  ],
+  [
+   "^The ##fileformat line must be the first line in a VCF file$",
+   "يجب أن يكون السطر ##fileformat أول سطر في ملف VCF: هذا ليس ملف VCF أو أن بدايته ناقصة"
+  ],
+  [
+   "^VCF header contains conflicting reference assembly declarations: (.+)$",
+   "يذكر رأس ملف VCF إصدارات مرجعية متعارضة: $1"
+  ],
+  [
    "^Variant (.+?):? its class is not approved yet \\(Review tab, Decision\\)$",
    "المتغير {1}: لم يُعتمد تصنيفه بعد (تبويب المراجعة، القرار)"
   ],
@@ -95,6 +119,10 @@
   [
    "^Platform$",
    "المنصة"
+  ],
+  [
+   "^Operations$",
+   "التشغيل"
   ],
   [
    "^Interpretation rules$",
@@ -277,8 +305,92 @@
    "سجّل gnomAD وأهّله وفعّله."
   ],
   [
+   "^Report generation is blocked: the variant nomenclature \\(HGVS\\) does not agree with the called variant\\. (.*)$",
+   "لا يمكن إعداد التقرير: تسمية المتغير (HGVS) لا تتفق مع المتغير المكتشف. {1}"
+  ],
+  [
+   "^Sign-out is blocked: the variant nomenclature \\(HGVS\\) does not agree with the called variant\\. (.*)$",
+   "لا يمكن التوقيع: تسمية المتغير (HGVS) لا تتفق مع المتغير المكتشف. {1}"
+  ],
+  [
+   "^([A-Z0-9-]+: )?No c\\. description: a coding or splice variant must be reported with HGVS on its transcript\\.$",
+   "$1لا يوجد وصف c.: يجب ذكر المتغير المشفر أو متغير التضفير بتسمية HGVS على نسخته."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+): the transcript accession must carry its version \\(e\\.g\\. NM_000546\\.6:c\\.\\)\\.$",
+   "$1$2: يجب أن يحمل رقم النسخة إصداره (مثل NM_000546.6:c.)."
+  ],
+  [
+   "^([A-Z0-9-]+: )?The c\\. description is on (\\S+) but the report names transcript (\\S+)\\.$",
+   "$1وصف c. على النسخة $2 لكن التقرير يذكر النسخة $3."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+) does not describe the called alleles (\\S+) on either strand\\.$",
+   "$1لا يصف $2 الأليلات المكتشفة $3 على أي من الشريطين."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+) does not match the called alleles (\\S+) on the transcript's (?:minus|plus) strand \\(expected (\\S+)\\)\\.$",
+   "$1لا يتفق $2 مع الأليلات المكتشفة $3 على شريط النسخة (المتوقع $4)."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+): a single-base substitution must be written as a substitution \\(X>Y\\)\\.$",
+   "$1$2: يجب كتابة استبدال قاعدة واحدة بصيغة الاستبدال (X>Y)."
+  ],
+  [
+   "^([A-Z0-9-]+: )?No p\\. description for a protein-coding consequence\\.$",
+   "$1لا يوجد وصف p. لتأثير مشفر للبروتين."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+): a missense variant must change the amino acid\\.$",
+   "$1$2: يجب أن يغيّر المتغير المغلط الحمض الأميني."
+  ],
+  [
+   "^([A-Z0-9-]+: )?(\\S+): a synonymous variant must be written p\\.\\(\\.\\.\\.=\\)\\.$",
+   "$1$2: يجب كتابة المتغير المرادف بصيغة p.(...=)."
+  ],
+  [
+   "^Most regions are not named by a gene \\(for example (.+?)\\)\\. Use a capture BED with the gene name in the fourth column, for example BRCA1_exon2\\.$",
+   "معظم المناطق لا تحمل اسم جين (مثل $1). استخدم ملف BED يحتوي اسم الجين في العمود الرابع، مثل BRCA1_exon2."
+  ],
+  [
+   "^Not a mosdepth thresholds file: the first line must be the '#chrom start end region …' header\\.$",
+   "هذا ليس ملف mosdepth thresholds: يجب أن يكون السطر الأول '#chrom start end region …'."
+  ],
+  [
+   "^The file has no (\\d+)X column \\(it has (.+?)\\); run mosdepth with --thresholds including the laboratory's minimum depth\\.$",
+   "لا يحتوي الملف على عمود $1X (يحتوي على $2)؛ شغّل mosdepth مع --thresholds يتضمن أدنى عمق للمختبر."
+  ],
+  [
+   "^Line (\\d+): the region has no name; the capture BED must name each region by gene\\.$",
+   "السطر $1: المنطقة بلا اسم؛ يجب أن يسمّي ملف BED كل منطقة باسم الجين."
+  ],
+  [
+   "^This file is assigned to (.+?), a relative\\. Choose the file of the patient, or assign the file of the family to the patient's specimen$",
+   "هذا الملف مخصص لـ$1، وهو قريب للمريض. اختر ملف المريض، أو خصص ملف العائلة لعينة المريض"
+  ],
+  [
+   "^The panel compares the upper end of the 95% confidence interval for PM2\\. gnomAD gives the lower end, so the configured cut-off is met too often\\.$",
+   "تقارن اللجنة الحد الأعلى لمجال الثقة 95% في PM2. ويعطي gnomAD الحد الأدنى، لذلك يتحقق الحد المضبوط أكثر مما ينبغي."
+  ],
+  [
+   "^Check PM2 yourself for the variants of these genes\\.$",
+   "تحقق بنفسك من PM2 لمتغيرات هذه الجينات."
+  ],
+  [
+   "^The panel compares the upper end of the 95% confidence interval\\. gnomAD gives the lower end, so the reviewer applies this rule\\.$",
+   "تقارن اللجنة الحد الأعلى لمجال الثقة 95%. ويعطي gnomAD الحد الأدنى، لذلك يطبق المراجع هذه القاعدة."
+  ],
+  [
+   "^Version (\\S+) of this rule set is approved already$",
+   "الإصدار $1 من مجموعة القواعد هذه معتمد من قبل"
+  ],
+  [
    "^BS1 \\((.+?)\\) is not below BA1 \\((.+?)\\): every BA1 variant would also be counted for BS1\\.$",
    "قيمة BS1 ($1) ليست أقل من BA1 ($2): سيُحتسب كل متغير يستوفي BA1 ضمن BS1 أيضًا."
+  ],
+  [
+   "^The PM2 ceiling \\((.+?)\\) is not below BA1 \\((.+?)\\): a variant could be called rare and too common at once\\.$",
+   "حد PM2 ($1) ليس أقل من BA1 ($2): قد يوصف متغير واحد بأنه نادر وشائع جدًا في الوقت نفسه."
   ],
   [
    "^The PM2 ceiling \\((.+?)\\) is not below BS1 \\((.+?)\\): a variant could meet a rarity criterion and a benign frequency criterion at once\\.$",
@@ -466,11 +578,11 @@
   ],
   [
    "^Group maximum(?: \\((\\w+)\\))?$",
-   "أعلى مجموعة سكانية ($1)"
+   "أعلى مجموعة سكانية $1"
   ],
   [
    "^FAF95 maximum(?: \\((\\w+)\\))?$",
-   "أعلى تكرار FAF95 ($1)"
+   "أعلى تكرار FAF95 $1"
   ],
   [
    "^A criterion review decision changed the aggregate classification proposal\\.$",
@@ -619,6 +731,30 @@
   [
    "^NMD is not predicted \\(.*\\); the tree then depends on .*$",
    "لا يُتوقع NMD؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
+  ],
+  [
+   "^NMD is not predicted: the new stop \\(codon (\\d+)\\) lies in the last exon; the tree then depends on .*$",
+   "لا يُتوقع NMD: يقع التوقف الجديد (الكودون $1) في الإكسون الأخير؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
+  ],
+  [
+   "^NMD is not predicted: the new stop \\(codon (\\d+)\\) lies (\\d+) bases before the last exon junction; the tree then depends on .*$",
+   "لا يُتوقع NMD: يقع التوقف الجديد (الكودون $1) قبل آخر وصلة بين الإكسونات بمقدار $2 قاعدة فقط؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
+  ],
+  [
+   "^NMD is not predicted: the gene has one exon; the tree then depends on .*$",
+   "لا يُتوقع NMD: للجين إكسون واحد؛ يعتمد القرار عندئذ على أهمية الجزء المقطوع لوظيفة البروتين"
+  ],
+  [
+   "^whether the RNA is broken down \\(NMD\\) is not known: .*$",
+   "لا يُعرف هل يتحلل الرنا المرسال (NMD): موضع التوقف الجديد غير معروف"
+  ],
+  [
+   "^Only one person of the group has the variant, and few people of it were read: its frequency says nothing certain, so the reviewer decides PM2\\.$",
+   "شخص واحد فقط من المجموعة يحمل المتغير، وقُرئ عدد قليل من أفرادها: لا يعطي التكرار نتيجة مؤكدة، لذا يقرر المراجع PM2."
+  ],
+  [
+   "^Only one person of the group has the variant, and few people of it were read: that is no proof that it is common, so the reviewer decides (BA1|BS1|PM2)\\.$",
+   "شخص واحد فقط من المجموعة يحمل المتغير، وقُرئ عدد قليل من أفرادها: لا يثبت ذلك أنه شائع، لذا يقرر المراجع $1."
   ],
   [
    "^another variant of this patient can change the effect of this one$",
@@ -962,7 +1098,7 @@
   ],
   [
    "^PM4: (.+?) on the MANE Select transcript changes the protein length .*$",
-   "PM4: يغير $1 على نسخة MANE Select طول البروتين (Richards et al. 2015). يؤكد المراجع أن المنطقة ليست متكررة."
+   "PM4: يغير $1 على نسخة MANE Select طول البروتين (Richards et al. 2015). يؤكد المراجع أن المنطقة ليست متكررة. وعند تغيّر حمض أميني واحد تستخدم لجان خبراء كثيرة قوة داعمة فقط."
   ],
   [
    "^([A-Z]{2,3}\\d) needs the variant consequence, which is unavailable\\.$",
@@ -1018,15 +1154,15 @@
   ],
   [
    "^(.+?) maximum delta (\\S+) ([≥<≤>]) ([\\d.]+): predicted splicing impact\\.$",
-   "$1: أعلى قيمة دلتا $2 $3 $4: يُتوقع تأثير على التضفير."
+   "$1: أعلى قيمة دلتا ⁦$2 $3 $4⁩: يُتوقع تأثير على التضفير."
   ],
   [
    "^(.+?) maximum delta (\\S+) ([≥<≤>]) ([\\d.]+): no predicted splicing impact\\.$",
-   "$1: أعلى قيمة دلتا $2 $3 $4: لا يُتوقع تأثير على التضفير."
+   "$1: أعلى قيمة دلتا ⁦$2 $3 $4⁩: لا يُتوقع تأثير على التضفير."
   ],
   [
    "^(.+?) maximum delta (\\S+) ([≥<≤>]) ([\\d.]+?)\\.$",
-   "$1: أعلى قيمة دلتا $2 $3 $4."
+   "$1: أعلى قيمة دلتا ⁦$2 $3 $4⁩."
   ],
   [
    "^BP7 applies to synonymous variants and intronic variants at or beyond (\\S+) outside splice regions .*$",
@@ -1106,7 +1242,7 @@
   ],
   [
    "^Two copies in the patient, but the (mother|father) has none: .*$",
-   "نسختان لدى المريض، لكن {1} لا يحمل أي نسخة: تحقق من حذف النسخة الأخرى، أو نسختين من والد واحد، أو عينة خاطئة، أو نداء خاطئ."
+   "نسختان لدى المريض، لكن {1} لا يحمل أي نسخة: تحقق من حذف النسخة الأخرى، أو نسختين من والد واحد، أو عينة خاطئة، أو استدعاء خاطئ."
   ],
   [
    "^ClinVar lists a variant of this gene in the patient as pathogenic or likely pathogenic\\.$",
@@ -1563,6 +1699,10 @@
   [
    "^When the parents are related, two copies are expected more often: give it less weight\\.$",
    "إذا كان الوالدان قريبين فإن وجود نسختين متوقع أكثر: أعطه وزنًا أقل."
+  ],
+  [
+   "^A second disease-causing variant stands in the same gene: (.+)\\. The tested parent carries only one of the two: they are on different copies\\.$",
+   "يوجد متغير ثانٍ مسبب للمرض في الجين نفسه: $1. ويحمل الوالد المفحوص واحدًا فقط منهما: فهما على نسختين مختلفتين."
   ],
   [
    "^A second disease-causing variant stands in the same gene: (.+)\\. One came from each parent\\.$",
@@ -2097,6 +2237,18 @@
    "لا يوجد نص لحفظه"
   ],
   [
+   "^The class is approved\\. Open it again to change a criterion$",
+   "التصنيف معتمد. أعد فتحه لتغيير معيار"
+  ],
+  [
+   "^The report is signed\\. Start a reanalysis to change the class; it will replace the signed report\\.$",
+   "التقرير موقّع. ابدأ إعادة تحليل لتغيير التصنيف، وسيحل تقريرها محل التقرير الموقّع."
+  ],
+  [
+   "^The report of this analysis was replaced by a newer one\\. It stays as it was signed; work in the newest analysis of the case\\.$",
+   "حلّ تقرير أحدث محل تقرير هذا التحليل. يبقى كما وُقّع؛ اعمل في أحدث تحليل للحالة."
+  ],
+  [
    "^The class is approved\\. Open it again to change the text$",
    "التصنيف معتمد. أعد فتحه لتغيير النص"
   ],
@@ -2115,6 +2267,70 @@
   [
    "^PVS1 and PM4 are both counted: .+$",
    "يُحسب PVS1 وPM4 معًا: كلاهما يصف البروتين المتضرر. استخدم PVS1 وحده."
+  ],
+  [
+   "^PM1 and PM5 are both counted: .+$",
+   "يُحسب PM1 وPM5 معًا: استخدمهما معًا فقط إذا استند كل منهما إلى دليل خاص به، لا إلى المتغيرات المعروفة نفسها."
+  ],
+  [
+   "^PM1 and PP2 are both counted: .+$",
+   "يُحسب PM1 وPP2 معًا: استخدمهما معًا فقط إذا استند كل منهما إلى دليل خاص به، لا إلى غياب التغيّرات غير الضارة نفسها."
+  ],
+  [
+   "^PP3 and PM1 have (\\d+) points together: .+$",
+   "مجموع نقاط PP3 وPM1 هو $1: تسمح ClinGen لهما معًا بمستوى قوي كحد أقصى (4 نقاط)، لأن كليهما ينظر إلى الجزء نفسه من البروتين."
+  ],
+  [
+   "^PP1 and PP4 have (\\d+) points together: .+$",
+   "مجموع نقاط PP1 وPP4 هو $1: تسمح ClinGen لهما معًا بخمس نقاط كحد أقصى، لأن كليهما يُظهر أن هذا الجين هو السبب."
+  ],
+  [
+   "^Rare enough, but the expert panel also limits the people with two copies, and gnomAD lists ([\\d.]+): the reviewer decides PM2\\.$",
+   "نادر بما يكفي، لكن لجنة الخبراء تحدد أيضًا عدد الأشخاص ذوي النسختين، ويذكر gnomAD $1: يقرر المراجع PM2."
+  ],
+  [
+   "^Rare enough, but the expert panel also limits the men with the variant on their only X chromosome: look them up in gnomAD, then decide PM2\\.$",
+   "نادر بما يكفي، لكن لجنة الخبراء تحدد أيضًا عدد الرجال الذين يحملون المتغير على كروموسوم X الوحيد لديهم: ابحث عنهم في gnomAD ثم قرر PM2."
+  ],
+  [
+   "^Combining rule of the expert panel: (.+)\\.$",
+   "قاعدة الجمع لدى لجنة الخبراء: $1."
+  ],
+  [
+   "^PM1 not met: it is applied to missense and in-frame changes and this variant is (.+)\\.$",
+   "PM1 غير مستوفى: يُطبق على تغيّرات الأحماض الأمينية والتغيّرات ضمن الإطار، وهذا المتغير هو $1."
+  ],
+  [
+   "^PM1 needs your decision: amino acids are lost or added in the reading frame\\. Look whether they lie in a curated region of this gene\\.$",
+   "يحتاج PM1 إلى قرارك: تُفقد أو تُضاف أحماض أمينية ضمن إطار القراءة. انظر هل تقع في منطقة موثقة لهذا الجين."
+  ],
+  [
+   "^PM4 needs your decision: this variant also destroys a splice site or the start, a stop or the reading frame\\. Decide PVS1 first: PM4 is not counted together with it \\(Abou Tayoun et al\\. 2018\\)\\.$",
+   "يحتاج PM4 إلى قرارك: يُتلف هذا المتغير أيضًا موقع تضفير أو البداية أو يُحدث توقفًا أو يغيّر إطار القراءة. قرر PVS1 أولًا: لا يُحسب PM4 معه (Abou Tayoun et al. 2018)."
+  ],
+  [
+   "^PM4 needs your decision: VEP says only that the protein changes\\. Look whether its length changes\\.$",
+   "يحتاج PM4 إلى قرارك: يذكر VEP فقط أن البروتين يتغيّر. انظر هل يتغيّر طوله."
+  ],
+  [
+   "^BP7 needs your decision: the variant is synonymous but lies in the first or last three bases of the exon, where it can change splicing\\.$",
+   "يحتاج BP7 إلى قرارك: المتغير مترادف لكنه يقع في أول أو آخر ثلاث قواعد من الإكسون، حيث يمكن أن يغيّر التضفير."
+  ],
+  [
+   "^The name of this file is too long\\. Give it a shorter name \\(at most 180 Latin or 90 Arabic letters\\) and try again\\.$",
+   "اسم هذا الملف طويل جدًا. اختر اسمًا أقصر (180 حرفًا لاتينيًا أو 90 حرفًا عربيًا على الأكثر) ثم أعد المحاولة."
+  ],
+  [
+   "^PS1 needs your decision: ClinVar lists the same amino acid change, but only as likely pathogenic: (.+)\\. Expert panels then mostly use a lower strength or none\\.$",
+   "يحتاج PS1 إلى قرارك: تذكر ClinVar التغيّر نفسه في الحمض الأميني، لكن كمرجح الإمراض فقط: $1. وتستخدم لجان الخبراء عندئذ غالبًا قوة أقل أو لا تستخدمه."
+  ],
+  [
+   "^PM5 needs your decision: ClinVar lists a different change at this amino acid, but only as likely pathogenic: (.+)\\. Then PM5 counts at most as supporting \\(ACGS 2024\\)\\.$",
+   "يحتاج PM5 إلى قرارك: تذكر ClinVar تغيّرًا آخر في هذا الحمض الأميني، لكن كمرجح الإمراض فقط: $1. عندئذ يُحسب PM5 كداعم على الأكثر (ACGS 2024)."
+  ],
+  [
+   "^PM5 needs your decision: ClinVar lists a pathogenic change at this amino acid \\((.+)\\), but this one is milder: Grantham distance (\\S+), of the known change (\\S+)\\. The new change must be at least as severe \\(ACGS 2024\\)\\.$",
+   "يحتاج PM5 إلى قرارك: تذكر ClinVar تغيّرًا ممرضًا في هذا الحمض الأميني ($1)، لكن هذا التغيّر أخف: مسافة Grantham هي $2، وللتغيّر المعروف $3. يجب أن يكون التغيّر الجديد بالشدة نفسها على الأقل (ACGS 2024)."
   ],
   [
    "^PVS1 and PP3 are both counted: .+$",
@@ -2197,7 +2413,35 @@
    "لم يُسجَّل الطبيب الطالب للفحص"
   ],
   [
-   "^NOT_APPLICABLE clinical intake requires a documented reason$",
+   "^Somebody else changed this case while you were working\\. Nothing of yours was saved\\. Load the page again$",
+   "غيّر شخص آخر هذه الحالة أثناء عملك. لم يُحفظ شيء مما أدخلته. أعد تحميل الصفحة"
+  ],
+  [
+   "^The date of birth is not possible\\. Write it as year-month-day$",
+   "تاريخ الميلاد غير ممكن. اكتبه بالصيغة سنة-شهر-يوم"
+  ],
+  [
+   "^onset_age is longer than a human life$",
+   "عمر بداية الأعراض أطول من عمر الإنسان"
+  ],
+  [
+   "^observed_at lies in the future$",
+   "تاريخ الملاحظة في المستقبل"
+  ],
+  [
+   "^The relationship and the sex of this person do not fit: a mother is recorded as female and a father as male\\.$",
+   "صلة القرابة وجنس هذا الشخص لا يتوافقان: تُسجَّل الأم أنثى والأب ذكرًا."
+  ],
+  [
+   "^Only the patient of this case can be the proband, and the patient is not their own parent\\. Correct the relationship\\.$",
+   "المريض في هذه الحالة وحده هو الحالة الدالة، ولا يكون والدًا لنفسه. صحّح صلة القرابة."
+  ],
+  [
+   "^This specimen, or its sample in the VCF, already belongs to (.+)\\. Each person needs a sample of their own\\.$",
+   "هذه العينة، أو اسمها في ملف VCF، تخص $1 بالفعل. يحتاج كل شخص إلى عينة خاصة به."
+  ],
+  [
+   "^\"Not applicable\" needs a documented reason$",
    "اختيار «غير منطبق» يحتاج إلى سبب موثق"
   ],
   [
@@ -2437,6 +2681,14 @@
    "احتمال تغاير مركب: $1 متغيرات نادرة في $2 (لم يُحدد هل هي على النسخة نفسها)"
   ],
   [
+   "^Two different changes at the same place in (\\S+): one on each copy$",
+   "تغيّران مختلفان في الموضع نفسه في $1: واحد على كل نسخة"
+  ],
+  [
+   "^The other copy has a different change at this place that is not in this list \\(common, or a kind that SIRALOOM does not interpret\\): check it$",
+   "تحمل النسخة الأخرى تغيّرًا مختلفًا في هذا الموضع ليس في هذه القائمة (شائع، أو من نوع لا يفسره SIRALOOM): تحقق منه"
+  ],
+  [
    "^Known pathogenic\\/likely pathogenic assertion$",
    "مسجل كممرض أو مرجح الإمراض"
   ],
@@ -2517,6 +2769,10 @@
    "تحتوي بعض السجلات على أكثر من أليل بديل. يفصلها SIRALOOM قبل التحليل."
   ],
   [
+   "^Some texts of the file do not follow the VCF standard: (.+)\\. SIRALOOM does not use these texts; all variants are kept\\.$",
+   "بعض نصوص الملف لا تتبع معيار VCF: $1. لا يستخدم SIRALOOM هذه النصوص؛ وتبقى جميع المتغيرات."
+  ],
+  [
    "^The caller writes a field differently from the VCF standard; .*$",
    "تكتب أداة الاستدعاء حقلًا بطريقة تختلف عن معيار VCF؛ يقبل مدير المختبر ذلك مرة واحدة لكل إصدار من الأداة."
   ],
@@ -2547,6 +2803,26 @@
   [
    "^Compound heterozygote confirmed in trans from parental genotypes\\.$",
    "تغاير مركب على النسختين مثبت من أنماط الوالدين الجينية."
+  ],
+  [
+   "^Compound heterozygote confirmed in trans from parental genotypes: (\\S+) \\(mother\\) and (\\S+) \\(father\\)\\.$",
+   "تغاير مركب على النسختين مثبت من أنماط الوالدين الجينية: $1 (الأم) و$2 (الأب)."
+  ],
+  [
+   "^Compound heterozygote confirmed in trans from parental genotypes: (.+) \\(mother\\) and (.+) \\(father\\)\\.$",
+   "تغاير مركب على النسختين مثبت من أنماط الوالدين الجينية: من الأم $1، ومن الأب $2."
+  ],
+  [
+   "^Known disease variants on the same copy of the gene, all from the mother: (.+)\\. The other copy does not carry them\\.$",
+   "متغيرات معروفة مسببة للمرض على النسخة نفسها من الجين، وكلها من الأم: $1. ولا تحملها النسخة الأخرى."
+  ],
+  [
+   "^Known disease variants on the same copy of the gene, all from the father: (.+)\\. The other copy does not carry them\\.$",
+   "متغيرات معروفة مسببة للمرض على النسخة نفسها من الجين، وكلها من الأب: $1. ولا تحملها النسخة الأخرى."
+  ],
+  [
+   "^Not seen in the parents, but a parent was not read well here: whether it is new in the child is open\\.$",
+   "لم يُر لدى الوالدين، لكن أحدهما لم يُقرأ جيدًا في هذا الموضع: ولم يتضح إن كان جديدًا لدى الطفل."
   ]
  ],
  "words": {
@@ -2750,6 +3026,7 @@
   "TISSUE": "نسيج",
   "NEUTRAL": "محايد",
   "NOT_REVIEWED": "لم يُراجع",
+  "CLOSED_NOT_REPORTED": "أُغلق دون إدراجه في التقرير",
   "REVIEW": "المراجعة",
   "CONSEQUENCE": "العاقبة",
   "DEFINITIVE": "قاطع",

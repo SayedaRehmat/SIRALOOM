@@ -1,5 +1,6 @@
 "use client";
 
+import { REVIEW_ROLES } from "../../../../lib/my-role";
 import { RoleFence } from "../../../../components/role-fence";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -82,7 +83,7 @@ export default function ReanalysisInbox() {
             <td>{prettyLabel(c.status)}{c.child_analysis_status ? <><br /><small>{prettyLabel(c.child_analysis_status)}</small></> : null}</td>
             <td><small>{new Date(c.created_at).toLocaleString(uiLocale())}</small></td>
             <td>{c.included_in_version ? <small>{t("reanalysis.included").replace("{n}", String(c.included_in_version))}</small> : ["PENDING", "STARTED"].includes(c.status) && (!c.child_analysis_id || /^(CREATED|CANCELL)/.test(c.child_analysis_status ?? "")) ? <RoleFence quiet><button className="secondary" disabled={starting} onClick={() => void execute(c.candidate_id)}>{t("reanalysis.execute")}</button></RoleFence> : null}
-              {waiting(c) && !c.included_in_version && declining !== c.candidate_id ? <button className="text-button" onClick={() => { setDeclining(c.candidate_id); setReason(""); }}>{t("reanalysis.notNeeded")}</button> : null}
+              {waiting(c) && !c.included_in_version && declining !== c.candidate_id ? <RoleFence roles={REVIEW_ROLES} quiet><button className="text-button" onClick={() => { setDeclining(c.candidate_id); setReason(""); }}>{t("reanalysis.notNeeded")}</button></RoleFence> : null}
               {declining === c.candidate_id && <form className="compact-form" onSubmit={e => { e.preventDefault(); void decline(c.candidate_id); }}>
                 <label>{t("reanalysis.notNeededReason")}<input value={reason} minLength={10} required onChange={e => setReason(e.target.value)} /></label>
                 <button className="secondary" type="submit">{t("reanalysis.confirmNotNeeded")}</button> <button className="text-button" type="button" onClick={() => setDeclining("")}>{t("reanalysis.cancel")}</button>

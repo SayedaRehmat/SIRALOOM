@@ -148,3 +148,15 @@ def test_a_class_chosen_by_the_reviewer_is_explained_like_any_other():
     assert "BA1" in others and "PS3" in others
     assert _transcript_choice("SELECTED_MANE_SELECT_BY_CONSEQUENCE") == "MANE Select"
     assert _transcript_choice("SELECTED_CANONICAL") == "Ensembl canonical"
+
+
+def test_a_criterion_that_nobody_used_is_not_called_not_met():
+    """N453: the reviewer chose the class by hand; PVS1, found by the software, was printed as "evaluated and not met"."""
+    from backend.app.reporting.service import _applied_criteria
+
+    criteria = [{"criterion": "PVS1", "state": "PROPOSED"}, {"criterion": "PM2", "state": "ACCEPTED"}, {"criterion": "BP7", "state": "NOT_MET"},
+                {"criterion": "PP1", "state": "REQUIRES_REVIEW"}, {"criterion": "PS1", "state": "REJECTED"}]
+    _, lines = _applied_criteria(criteria, {"PP5"})
+    assert "Found by the software, not used for this classification:</strong> <span>PVS1<" in lines
+    assert "Accepted, not counted for this classification:</strong> <span>PM2<" in lines
+    assert "Evaluated and not met:</strong> <span>BP7, PS1<" in lines and "Not evaluated:</strong> <span>PP1<" in lines

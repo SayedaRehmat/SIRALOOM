@@ -247,7 +247,7 @@ def test_clingen_erepo_export_layout(tmp_path):
     good.write_text("Gene\tHGVS\tClassification\nMYH7\tNM_000257.4:c.1208G>A\tPathogenic\n")
     assert probe_clingen_variant_pathogenicity(ClinGenVariantPathogenicityProvider(resource_path=str(good)))["status"] == "PASS"
     renamed = tmp_path / "erepo2.tsv"
-    renamed.write_text("Gene\tHGVS\tAssertion\nMYH7\tNM_000257.4:c.1208G>A\tPathogenic\n")
+    renamed.write_text("Gene\tHGVS\tOutcome\nMYH7\tNM_000257.4:c.1208G>A\tPathogenic\n")
     probe = probe_clingen_variant_pathogenicity(ClinGenVariantPathogenicityProvider(resource_path=str(renamed)))
     assert probe["blockers"] == ["CLINGEN_EREPO_CLASSIFICATIONS_UNREADABLE"]
 

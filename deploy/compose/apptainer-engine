@@ -164,7 +164,8 @@ pid_of() {  # the recorded process, if it still is the one we started (a reused 
   [[ -n "$start" && "$(started_at "$pid")" == "$start" ]] && echo "$pid"
 }
 running() { pid_of "$1" >/dev/null; }
-forget() { rm -f "${STATE:?}/${1:?}.pid"; }
+# A service without a recorded process was stopped on purpose; the supervisor leaves it alone. ".stopping": being stopped now.
+forget() { rm -f "${STATE:?}/${1:?}.pid"; rm -f "${STATE:?}/${1:?}.stopping"; }
 
 start_service() {
   running "$1" && return 0
@@ -175,11 +176,22 @@ start_service() {
   setsid "$BIN" exec "${ARGS[@]}" "$sif" "${CMD[@]}" >> "$D/logs/$1.log" 2>&1 < /dev/null &
   pid=$!
   echo "$pid $(started_at "$pid")" > "$STATE/$1.pid"
+  rm -f "${STATE:?}/$1.stopping"
   log "Started $1"
+}
+
+revive() {  # starts again what ended by itself; a new process each time, so that it reads the settings of today
+  local s
+  [[ "$(cat "$STATE/version" 2>/dev/null)" == "$SIRALOOM_VERSION" ]] || return 3   # an upgrade took over
+  for s in "${SERVICES[@]}"; do
+    [[ -f "$STATE/$s.pid" && ! -f "$STATE/$s.stopping" ]] || continue
+    running "$s" || { log "$s stopped; starting it again"; start_service "$s"; }
+  done
 }
 
 stop_service() {
   local pid signal=TERM
+  : > "$STATE/$1.stopping"
   pid=$(pid_of "$1") || { forget "$1"; return 0; }
   [[ "$1" == postgres ]] && signal=INT   # "fast" shutdown: disconnects clients, ends cleanly
   kill -"$signal" -- "-$pid" 2>/dev/null || true
@@ -220,6 +232,7 @@ can_run() {  # names the usual reason in plain words before any service is start
 up() {
   local service
   can_run
+  echo "$SIRALOOM_VERSION" > "$STATE/version"
   for service in postgres redis; do start_service "$service"; done
   for service in postgres redis; do wait_for "$service"; done
   start_service api; wait_for api
@@ -257,10 +270,13 @@ case "$command" in
     up
     while true; do
       sleep 10 & wait $! || true
-      for s in "${SERVICES[@]}"; do
-        running "$s" || { log "$s stopped; starting it again"; start_service "$s"; }
-      done
+      result=0
+      if [[ -f "$ENV_FILE" ]]; then bash "${BASH_SOURCE[0]}" revive || result=$?; else result=3; fi
+      if [[ "$result" == 3 ]]; then
+        log "Another version runs this installation now. This supervisor ends: let the service file name the new folder."; exit 0
+      fi
     done ;;
+  revive) revive ;;
   worker)
     [[ -n "${SIRALOOM_CLUSTER_ADDRESS:-}" ]] || die "Set SIRALOOM_CLUSTER_ADDRESS in .env to the main node's private address and restart it."
     describe worker "$SIRALOOM_CLUSTER_ADDRESS"

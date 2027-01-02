@@ -127,7 +127,7 @@ class ClinicalIntakeInput(BaseModel):
         if self.family_history_review_status in {"NOT_ASSESSED", "NOT_APPLICABLE"} and not self.family_history_review_note:
             raise ValueError("Family-history NOT_ASSESSED/NOT_APPLICABLE requires a clinical rationale")
         if self.intake_status == "NOT_APPLICABLE" and not self.completion_note:
-            raise ValueError("NOT_APPLICABLE clinical intake requires a documented reason")
+            raise ValueError('"Not applicable" needs a documented reason')
         references = [item.strip() for item in self.source_document_references if item.strip()]
         if any(len(item) > 1000 for item in references):
             raise ValueError("Each source document reference must be at most 1000 characters")

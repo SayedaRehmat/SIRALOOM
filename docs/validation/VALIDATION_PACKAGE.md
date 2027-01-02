@@ -107,6 +107,9 @@ PM2 and the suggestions from the family cannot be measured this way; they need t
 
 ## 4. Diagnostic ranking (Phenopacket Store)
 
+**Since 1 January 2027 the list is Exomiser's own order (FAILURE_MODES N418). The figures for SIRALOOM's list below were measured with
+the earlier list and are no longer valid for it.**
+
 100 published cases (783 genes available; cases chosen at random among those with a causal SNV/indel on
 GRCh38) spiked into the GIAB HG002 DRAGEN exome with their HPO terms. Measured: rank of the causal gene in
 Exomiser and in SIRALOOM's most-likely-diagnosis list.

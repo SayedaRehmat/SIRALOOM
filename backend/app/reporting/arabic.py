@@ -36,6 +36,7 @@ TEXTS = {
     "Result: variant of uncertain significance found": "النتيجة: وُجد متغير غير محدد الأهمية",
     "Result: no pathogenic variant reported": "النتيجة: لم يُدرج أي متغير ممرض",
     "Result: negative, no reportable variant found": "النتيجة: سلبية، لم يوجد متغير يستوجب الإدراج",
+    "Result: no reportable variant for the indication": "النتيجة: لم يوجد متغير يستوجب الإدراج لدواعي الفحص",
     "No variant in the laboratory's interpretation scope met the reporting criteria. This result does not exclude variants outside the analytical scope or in regions of insufficient coverage.":
         "لم يستوفِ أي متغير ضمن نطاق تفسير المختبر معايير الإدراج. لا تستبعد هذه النتيجة وجود متغيرات خارج نطاق الفحص أو في مناطق تغطيتها غير كافية.",
     "Gene": "الجين", "Variant": "المتغير", "Zygosity": "حالة الزيجوت", "Zygosity:": "حالة الزيجوت:",
@@ -94,6 +95,8 @@ TEXTS = {
     "Allele balance contamination screen": "فحص التلوث من توازن الأليلات",
     "Final report": "التقرير النهائي", "Test scope and limitations": "نطاق الفحص والقيود", "Collected:": "تاريخ أخذ العينة:", "Received:": "تاريخ استلام العينة:", "Variant details": "تفاصيل المتغير",
     "Genomic position": "الموقع الجينومي", "Transcript": "النسخة", "DNA change": "التغير في DNA", "Protein change": "التغير في البروتين",
+    "Found by the software, not used for this classification:": "وجدها البرنامج ولم تُستخدم في هذا التصنيف:",
+    "Accepted, not counted for this classification:": "مقبولة ولم تُحتسب في هذا التصنيف:",
     "Evaluated and not met:": "قُيّمت ولم تُستوفَ:", "Not evaluated:": "لم تُقيَّم:", "Data sources:": "مصادر البيانات:", "Not used in this analysis:": "لم تُستخدم في هذا التحليل:", "Sample quality:": "جودة العينة:", "Analysis": "التحليل",
     "Secondary finding": "نتيجة ثانوية", "Secondary findings": "النتائج الثانوية",
     "Small variants (SNV and indel) in the laboratory's variant file were annotated, filtered and reviewed, and classified with the ACMG/AMP criteria.":
@@ -104,11 +107,13 @@ TEXTS = {
 ORIGINS = {
     "inherited from the mother": "موروث من الأم", "inherited from the father": "موروث من الأب", "present in both parents": "موجود لدى الوالدين",
     "not found in either parent (de novo)": "لم يُعثر عليه لدى أي من الوالدين (طفرة مستجدة)",
+    "not found in either parent, but a parent was not read well here, so de novo is not established": "لم يُعثر عليه لدى أي من الوالدين، لكن أحدهما لم يُقرأ جيدًا في هذا الموضع، لذا لم يثبت أنه طفرة مستجدة",
     "not found in the recorded parents; the family check says that they do not fit the patient, so de novo is not established": "لم يُعثر عليه لدى الوالدين المسجلين؛ يبين فحص العائلة أنهما لا يتوافقان مع المريض، لذا لم يثبت أنه طفرة مستجدة",
     "present in the mother; no genotype for the father": "موجود لدى الأم؛ لا يوجد نمط جيني للأب",
     "present in the father; no genotype for the mother": "موجود لدى الأب؛ لا يوجد نمط جيني للأم",
 }
-_ZYGOSITY = {"Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Not recorded": "غير مسجل"}
+_ZYGOSITY = {"Heterozygous, with a different change on the other copy": "متغاير الزيجوت، مع تغيّر مختلف في النسخة الأخرى",
+             "Heterozygous": "متغاير الزيجوت", "Homozygous": "متماثل الزيجوت", "Hemizygous": "نصف الزيجوت", "Not recorded": "غير مسجل"}
 _INHERITANCE = {"Autosomal dominant": "وراثة جسمية سائدة", "Autosomal recessive": "وراثة جسمية متنحية", "X-linked": "مرتبط بالكروموسوم X",
                 "Mitochondrial": "وراثة ميتوكوندرية"}
 
@@ -153,6 +158,7 @@ PATTERNS = [(re.compile(f"^{p}$", re.S), f) for p, f in (
     (rf"({_CLASS})", lambda m: _class(m[1])),
     (rf"(\S+) — ({_CLASS})", lambda m: f"{m[1]} — {_class(m[2])}"),
     (rf"({'|'.join(_ZYGOSITY)})( \([^)]*\))?(?:; ({'|'.join(re.escape(o) for o in ORIGINS)}))?", _zygosity),
+    (r"(Result: .+)\. Secondary findings reported: (\d+)", lambda m: f"{TEXTS.get(m[1], m[1])}. عدد النتائج الثانوية المدرجة: {m[2]}"),
     (r"(\d+) reportable variant\(s\); see Findings\.", lambda m: f"عدد المتغيرات المدرجة: {m[1]}؛ انظر النتائج."),
     (rf"— This report replaces report version (\d+)(?:, issued ({_TIME}))?\. Please do not use the earlier version\.",
      lambda m: f"— يحل هذا التقرير محل الإصدار {m[1]}" + (f" الصادر في {_time(m[2])}" if m[2] else "") + ". يُرجى عدم استخدام الإصدار السابق."),
@@ -222,6 +228,12 @@ SENTENCES = [(re.compile(p), a) for p, a in (
      "لم تُقدَّم إلى SIRALOOM تغطية كل جين؛ يجب تقييم قيود التغطية من ضوابط الجودة في المختبر."),
     (r"Genes below the coverage threshold \((\S+?)%\): ([^:]+?)\.(?= |$)", r"جينات تغطيتها أقل من الحد (\1%): \2."),
     (r"No coverage reported for: ([^:]+?)\.(?= |$)", r"لا توجد تغطية مسجلة للجينات: \1."),
+    (r"The population frequencies could not be read during this analysis; how common a variant is was decided by the reviewer\.",
+     "تعذرت قراءة التكرارات السكانية أثناء هذا التحليل؛ وقرر المراجع مدى شيوع كل متغير."),
+    (r"A source gave no answer for some variants of this analysis \((.+?)\); the reviewer was told which\.",
+     r"لم يُجب أحد المصادر عن بعض متغيرات هذا التحليل (\1)؛ وأُبلغ المراجع بذلك."),
+    (r"The list is cut here: (\d+) genes are below it in all; the laboratory can name the others\.", r"القائمة مختصرة هنا: عدد الجينات دون الحد \1؛ ويمكن للمختبر ذكر البقية."),
+    (r"The list is cut here: (\d+) genes have no value in all; the laboratory can name the others\.", r"القائمة مختصرة هنا: عدد الجينات بلا قيمة \1؛ ويمكن للمختبر ذكر البقية."),
     (r"All genes in scope met the coverage threshold\.", "استوفت جميع الجينات ضمن النطاق حد التغطية."),
 )]
 
@@ -283,7 +295,7 @@ def translate(text: str) -> str:
 
 
 _ARABIC = re.compile(r"[\u0600-\u06ff]")
-_SIGNED = re.compile(r"(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d[\d./+\-]*\d|(?<![\w.:])(?:[+\-≥≤=]|&[lg]t;) ?\d")
+_SIGNED = re.compile(r"(?<![\w.:\-])(?:[+\-≥≤=]|&[lg]t;) ?\d[\d./+\-]*\d|(?<![\w.:\-])(?:[+\-≥≤=]|&[lg]t;) ?\d")
 _LATIN_GROUP = re.compile(r"\(([A-Za-z][^()\u0600-\u06ff]*[A-Za-z0-9])\)")
 # "GDF5 (91.2% ≥20x)" and "OMIM:605039" are read as one piece.
 _GENE_VALUE = re.compile(r"\b[A-Z][A-Za-z0-9-]* \(\d[^()\u0600-\u06ff]*\)|\b(?:OMIM|MONDO|HP|ORPHA):\d+")
@@ -291,7 +303,7 @@ _VERSION = re.compile(r"^(.+) \(version (.+)\)$")
 _NODE = re.compile(r">([^<]+)<")
 
 
-_SPECIMEN = re.compile(r"^(.+ · )(Whole blood|Blood|Saliva|Buccal|Tissue)$")
+_SPECIMEN = re.compile(r"^(.+) · (Whole blood|Blood|Saliva|Buccal|Tissue)$")
 
 
 def _list(text: str) -> str:
@@ -315,7 +327,10 @@ def arabic_page(page: str) -> str:
         raw = match[1]
         if not raw.strip():
             return match[0]
-        text = _SPECIMEN.sub(lambda m: m[1] + translate(m[2]), _list(html.unescape(raw)).strip())
+        specimen = _SPECIMEN.match(html.unescape(raw).strip())
+        if specimen:  # the number of the tube is one piece, whatever signs it has: SP--01-Child, not Child--01-SP
+            return f">{' ' if raw[0].isspace() else ''}<bdi dir='ltr'>{html.escape(specimen[1])}</bdi> · {html.escape(translate(specimen[2]))}<"
+        text = _list(html.unescape(raw)).strip()
         before, after = raw[: len(raw) - len(raw.lstrip())], raw[len(raw.rstrip()):]
         shown = html.escape(text.strip())
         if _ARABIC.search(shown):

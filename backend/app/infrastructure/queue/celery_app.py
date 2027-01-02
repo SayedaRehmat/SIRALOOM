@@ -132,6 +132,10 @@ if Celery is not None:
                 "task": "siraloom.recover_orphaned_analysis_dispatches",
                 "schedule": 300.0,
             },
+            "recover-lost-checks": {
+                "task": "siraloom.recover_lost_checks",
+                "schedule": 300.0,
+            },
             "recover-interrupted-resource-jobs": {
                 "task": "siraloom.recover_interrupted_resource_jobs",
                 "schedule": 300.0,
@@ -574,6 +578,12 @@ if Celery is not None:
                     "Artifact validation task reached a worker with a different BCFtools/HTSlib profile.",
                     requeue=True,
                 )
+            if redelivered and dispatch.attempts >= 10:      # a file that ends the worker each time (memory) must not do so for ever
+                dispatch.status = "FAILED"
+                dispatch.last_error = "The worker stopped again and again during this check. Look at its memory and disk space."
+                dispatch.completed_at = datetime.now(timezone.utc)
+                db.commit()
+                return {"artifact_id": artifact_id, "status": "FAILED"}
             dispatch.status = "RUNNING"
             dispatch.attempts += 1
             dispatch.started_at = datetime.now(timezone.utc)
@@ -1431,6 +1441,7 @@ if Celery is not None:
         """
         try:
             celery_app.send_task("siraloom.recover_abandoned_analysis_executions", kwargs={"idle_minutes": 1}, countdown=75)
+            celery_app.send_task("siraloom.recover_lost_checks", kwargs={"idle_minutes": 1}, countdown=75)
         except Exception:  # broker not reachable yet: the periodic schedule still covers it
             pass
 
@@ -2065,31 +2076,31 @@ if Celery is not None:
             return {"staging_id": staging_id, "status": current.status if current else "NOT_FOUND", "error_code": exc.code}
         except Exception as exc:
             db.rollback()
-            try:
+            # retry(exc=…) raises the error itself after the last attempt, never MaxRetriesExceededError.
+            if self.request.retries < self.max_retries:
                 raise self.retry(exc=exc, countdown=30)
-            except self.MaxRetriesExceededError:
-                current = db.get(ResourceStaging, staging_uuid, with_for_update=True)
-                if current is not None:
-                    if current.status == "STAGING":
-                        recover_interrupted_staging(db, current)
-                    if current.status == "READY_TO_STAGE":
-                        transition_staging(
-                            db, current, "PREFLIGHT_FAILED",
-                            error_code="STAGING_UNEXPECTED_ERROR",
-                            error_message=str(exc),
-                        )
-                    metadata = dict(current.metadata_json or {})
-                    metadata["staging_dispatch"] = {
-                        **dict(metadata.get("staging_dispatch") or {}),
-                        "status": "FAILED",
-                        "error": str(exc),
-                        "error_code": "STAGING_UNEXPECTED_ERROR",
-                        "retryable": False,
-                    }
-                    current.metadata_json = metadata
-                    db.add(current)
-                    db.commit()
-                return {"staging_id": staging_id, "status": current.status if current else "NOT_FOUND", "error_code": "STAGING_UNEXPECTED_ERROR"}
+            current = db.get(ResourceStaging, staging_uuid, with_for_update=True)
+            if current is not None:
+                if current.status == "STAGING":
+                    recover_interrupted_staging(db, current)
+                if current.status == "READY_TO_STAGE":
+                    transition_staging(
+                        db, current, "PREFLIGHT_FAILED",
+                        error_code="STAGING_UNEXPECTED_ERROR",
+                        error_message=str(exc),
+                    )
+                metadata = dict(current.metadata_json or {})
+                metadata["staging_dispatch"] = {
+                    **dict(metadata.get("staging_dispatch") or {}),
+                    "status": "FAILED",
+                    "error": str(exc),
+                    "error_code": "STAGING_UNEXPECTED_ERROR",
+                    "retryable": False,
+                }
+                current.metadata_json = metadata
+                db.add(current)
+                db.commit()
+            return {"staging_id": staging_id, "status": current.status if current else "NOT_FOUND", "error_code": "STAGING_UNEXPECTED_ERROR"}
         finally:
             db.close()
             if staging_lock_connection is not None:
@@ -2182,19 +2193,19 @@ if Celery is not None:
             return {"qualification_id":qualification_id,"status":saved.status,"passed":result.passed}
         except Exception as exc:
             db.rollback()
-            try:
+            # retry(exc=…) raises the error itself after the last attempt, never MaxRetriesExceededError.
+            if self.request.retries < self.max_retries:
                 raise self.retry(exc=exc,countdown=30)
-            except self.MaxRetriesExceededError:
-                current=db.get(ResourceQualification,qid,with_for_update=True)
-                if current is not None and _resource_qualification_dispatch_matches(current,self.request.id):
-                    checks=dict(current.checks_json or {})
-                    checks.update({"execution_status":"FAILED","passed":None,
-                        "error":{"code":"QUALIFICATION_EXECUTION_FAILED","error_type":type(exc).__name__},
-                        "dispatch":{**dict(checks.get("dispatch") or {}),"status":"FAILED",
-                            "retryable":True,"failed_at":datetime.now(timezone.utc).isoformat()}})
-                    current.status="FAILED"; current.checks_json=checks; db.add(current); db.commit()
-                return {"qualification_id":qualification_id,"status":"FAILED",
-                        "error_code":"QUALIFICATION_EXECUTION_FAILED"}
+            current=db.get(ResourceQualification,qid,with_for_update=True)
+            if current is not None and _resource_qualification_dispatch_matches(current,self.request.id):
+                checks=dict(current.checks_json or {})
+                checks.update({"execution_status":"FAILED","passed":None,
+                    "error":{"code":"QUALIFICATION_EXECUTION_FAILED","error_type":type(exc).__name__},
+                    "dispatch":{**dict(checks.get("dispatch") or {}),"status":"FAILED",
+                        "retryable":True,"failed_at":datetime.now(timezone.utc).isoformat()}})
+                current.status="FAILED"; current.checks_json=checks; db.add(current); db.commit()
+            return {"qualification_id":qualification_id,"status":"FAILED",
+                    "error_code":"QUALIFICATION_EXECUTION_FAILED"}
         finally:
             db.close()
             if lock is not None:
@@ -2208,6 +2219,21 @@ if Celery is not None:
                     lock.close()
 
 
+    @celery_app.task(name="siraloom.recover_lost_checks", autoretry_for=(), acks_late=True)
+    def recover_lost_checks(idle_minutes: int = 5):
+        """Checks of uploads and gene rankings whose worker is gone; the queue would bring them back after an hour or never."""
+        from backend.app.infrastructure.db.session import SessionLocal, engine
+        from backend.app.infrastructure.queue.lost_checks import lost_rankings, lost_validations
+        if engine.dialect.name != "postgresql":
+            return {"validations": 0, "rankings": 0}
+        with SessionLocal() as db:
+            validations = lost_validations(db, idle_minutes=idle_minutes)
+            rankings = lost_rankings(db, idle_minutes=idle_minutes)
+        for dispatch_id in validations:
+            publish_artifact_validation_dispatch(dispatch_id)
+        for run_id in rankings:
+            run_phenotype_prioritisation_task.delay(str(run_id))
+        return {"validations": len(validations), "rankings": len(rankings)}
     @celery_app.task(name="siraloom.recover_interrupted_resource_jobs", autoretry_for=(), acks_late=True)
     def recover_interrupted_resource_jobs():
         from backend.app.infrastructure.db.session import SessionLocal, engine
@@ -2267,11 +2293,17 @@ if Celery is not None:
         from uuid import UUID as _UUID
 
         from backend.app.application.phenotype_prioritisation import execute_run
-        from backend.app.infrastructure.db.session import SessionLocal
+        from backend.app.infrastructure.db.one_at_a_time import held_during_the_job
+        from backend.app.infrastructure.db.session import SessionLocal, engine
 
-        with SessionLocal() as db:
-            run = execute_run(db, _UUID(run_id))
-            return {"run_id": run_id, "status": getattr(run, "status", None)}
+        # The lock lasts as long as the work: whoever gets it knows that no other worker ranks this case, so a run that a
+        # stopped worker left behind is started again instead of reading "running" for hours.
+        with held_during_the_job(engine, "phenotype-run", run_id) as mine:
+            if not mine:
+                return {"run_id": run_id, "status": "ALREADY_CLAIMED"}
+            with SessionLocal() as db:
+                run = execute_run(db, _UUID(run_id), take_over=engine.dialect.name == "postgresql")
+                return {"run_id": run_id, "status": getattr(run, "status", None)}
 
     @celery_app.task(name="siraloom.run_sample_identity_qc", autoretry_for=(), acks_late=True)
     def run_sample_identity_qc_task(analysis_id: str, max_trio_error_rate: float | None = None, only_if_missing: bool = False):

@@ -32,8 +32,12 @@ export default function PatientOrder({ caseId, apiFetch }: { caseId: string; api
     setSaving(true); setMessage("");
     const clean = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, (v ?? "").trim()]).filter(([, v]) => v));
     try {
-      const next = { ...context, patient: clean(patient), order: clean(order) };
-      const data = await apiFetch(`/cases/${caseId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clinical_context: next }) });
+      // The rest of the case may have changed, also by the form below on this page. Only another patient or order is a conflict.
+      const now = (await apiFetch(`/cases/${caseId}`))?.clinical_context ?? {};
+      const same = (part: "patient" | "order") => JSON.stringify(now[part] ?? {}) === JSON.stringify(context[part] ?? {});
+      const before = same("patient") && same("order") ? now : context;
+      const next = { ...before, patient: clean(patient), order: clean(order) };
+      const data = await apiFetch(`/cases/${caseId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clinical_context: next, before_context: before }) });
       setContext(data?.clinical_context ?? next); setMessage(t("patient.saved"));
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); } finally { setSaving(false); }
   };

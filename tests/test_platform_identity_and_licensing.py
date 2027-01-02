@@ -257,6 +257,12 @@ def test_oidc_unverified_email_policy(rsa_key, oidc_settings, monkeypatch):
     assert oidc.verify_oidc_token(token, signing_key=rsa_key.public_key())["email_verified"] is True
 
 
+@pytest.mark.parametrize("word, verified", [("false", False), ("true", True), (None, False), (1, False)])
+def test_oidc_reads_the_words_true_and_false(rsa_key, oidc_settings, word, verified):
+    """N472: the word "false" counted as a confirmed address."""
+    assert oidc.verify_oidc_token(_oidc_token(rsa_key, email_verified=word), signing_key=rsa_key.public_key())["email_verified"] is verified
+
+
 # --- Platform modules -----------------------------------------------------------
 
 def test_germline_is_the_first_module_not_the_platform():

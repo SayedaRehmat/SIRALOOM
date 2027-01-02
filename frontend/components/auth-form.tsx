@@ -90,7 +90,7 @@ function LocalAuthForm() {
 }
 
 function OidcAuthForm() {
-  const { t } = useLanguage();
+  const { t, say } = useLanguage();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   useAccessStateMessage(setMessage);
@@ -99,7 +99,7 @@ function OidcAuthForm() {
     try {
       await oidcSignIn(safeRedirectPath(new URLSearchParams(window.location.search).get("redirect")));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t("auth.failed"));
+      setMessage(error instanceof Error ? say(error.message) : t("auth.failed"));
       setBusy(false);
     }
   };

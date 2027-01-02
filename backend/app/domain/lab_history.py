@@ -56,7 +56,7 @@ def patients_with_same_findings(db: Session, analysis, variant_id: UUID, present
     seen = variant_analysis_pairs([variant_id])
     here = select(Case.organization_id).where(Case.id == analysis.case_id).scalar_subquery()
     cases = set(db.scalars(select(Analysis.case_id).join(seen, seen.c.analysis_id == Analysis.id).join(Case, Case.id == Analysis.case_id).where(
-        Case.organization_id == here, Analysis.case_id != analysis.case_id).distinct()))
+        Case.organization_id == here, Analysis.case_id != analysis.case_id, Analysis.status != "CANCELLED").distinct()))
     if not cases:
         return 0, ()
     relatives = select(PedigreeMember.id).where(PedigreeMember.case_id.in_(cases), PedigreeMember.is_proband.is_(False))
@@ -94,7 +94,7 @@ def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None =
             .join(Analysis, Analysis.id == seen.c.analysis_id)
             .join(Case, Case.id == Analysis.case_id)
             .where(Case.organization_id == case.organization_id,
-                   Analysis.case_id != analysis.case_id)
+                   Analysis.case_id != analysis.case_id, Analysis.status != "CANCELLED")   # a wrong sample is no patient
             .group_by(seen.c.variant_id)
         ).all()
         for variant_id, n in counts:
@@ -106,7 +106,7 @@ def lab_history(db: Session, analysis_id: UUID, variant_ids: list[UUID] | None =
             .join(Case, Case.id == Analysis.case_id)
             .where(Classification.variant_id.in_(chunk), Case.organization_id == case.organization_id,
                    Classification.analysis_id != analysis_id, Classification.state == "FINAL",
-                   Classification.review_status == "APPROVED")
+                   Classification.review_status == "APPROVED", Analysis.status != "CANCELLED")
             .order_by(Classification.approved_at.desc().nullslast(), Classification.created_at.desc())
         ).all()
         seen: dict[str, set] = defaultdict(set)

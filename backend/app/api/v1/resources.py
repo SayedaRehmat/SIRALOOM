@@ -25,6 +25,8 @@ from backend.app.domain.resource_staging import (
     prepare_staging,
 )
 from backend.app.domain.resources import (
+    APPROVABLE_RESOURCE_STATUSES,
+    OPEN_APPROVALS,
     ResourceRegistryError,
     decide_resource_approval,
     register_resource_version,
@@ -51,6 +53,13 @@ class ResourceStagingCreateRequest(BaseModel):
     expected_size_bytes: int | None = Field(default=None, gt=0)
     storage_backend: str = Field(default="ORGANIZATION_LOCAL_FILESYSTEM", min_length=1, max_length=64)
     metadata: dict = Field(default_factory=dict)
+
+
+def _object(payload: dict, name: str) -> dict:
+    value = payload.get(name) or {}
+    if not isinstance(value, dict):
+        raise HTTPException(status_code=422, detail=f"{name} must be an object")
+    return dict(value)
 
 
 def _safe_path_segment(value: str) -> str:
@@ -276,12 +285,13 @@ def register_resource(
     provider = str(payload.get("provider") or "").strip()
     version = str(payload.get("version") or "").strip()
     access_method = str(payload.get("access_method") or "").strip().upper()
-    metadata_json = dict(payload.get("metadata") or {})
+    metadata_json = _object(payload, "metadata")
     organization_id = principal.organization_id if principal.role != "platform_admin" else (
         UUID(str(payload["organization_id"])) if payload.get("organization_id") else None
     )
     location = str(payload.get("location") or "").strip() or None
-    source_contract = dict(metadata_json.get("source_contract") or {})
+    source_contract = _object(metadata_json, "source_contract")
+    _object(metadata_json, "execution")
     artifact_url = str(source_contract.get("artifact_url") or "").strip()
     file_release_contract = (
         access_method == "HTTPS"
@@ -505,7 +515,8 @@ def list_pending_resource_approvals(
     rows = db.scalars(
         select(ResourceApproval).where(
             ResourceApproval.organization_id == principal.organization_id,
-            ResourceApproval.status == "PENDING",
+            ResourceApproval.status.in_(OPEN_APPROVALS),
+            ResourceApproval.resource_id.in_(select(Resource.id).where(Resource.status.in_(APPROVABLE_RESOURCE_STATUSES))),
         ).order_by(ResourceApproval.requested_at)
     ).all()
     return [{
@@ -537,7 +548,7 @@ def decide_resource_approval_endpoint(
             expected_version=int(payload.get("expected_version") or 0),
             reason=str(payload.get("reason")) if payload.get("reason") is not None else None,
         )
-    except (ResourceRegistryError, ValueError) as exc:
+    except (ResourceRegistryError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=409 if "changed" in str(exc).lower() else 400, detail=str(exc)) from exc
     except IntegrityError as exc:
         db.rollback()

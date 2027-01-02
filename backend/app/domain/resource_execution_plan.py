@@ -159,7 +159,7 @@ def build_resource_execution_plan(
             if (
                 descriptor.supported_builds
                 and resource.genome_build
-                and resource.genome_build.upper() not in descriptor.supported_builds
+                and resource.genome_build.upper() not in {build.upper() for build in descriptor.supported_builds}
             ):
                 matches.append(
                     PlannedResource(

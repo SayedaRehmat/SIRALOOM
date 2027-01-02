@@ -146,7 +146,7 @@ class EvidenceEngine:
             low = (classification or "").lower()
             # A class given to several variants together says nothing about this one alone.
             combination = bool((getattr(assertion, "payload", {}) or {}).get("combination"))
-            if combination:
+            if combination or "conflict" in low or "uncertain" in low:   # "Conflicting classifications of pathogenicity"
                 direction = "NEUTRAL"
             elif "pathogenic" in low and "likely pathogenic" not in low:
                 direction = "SUPPORTS"

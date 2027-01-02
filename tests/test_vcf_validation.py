@@ -392,10 +392,6 @@ def test_strict_validation_rejects_missing_alt_mixed_with_called_alt(tmp_path: P
         ("1\t-1\t.\tA\tG\t.\tPASS\t.\n", "VCF_POS_INVALID"),
         ("1\t2\tbad id\tA\tG\t.\tPASS\t.\n", "VCF_ID_INVALID"),
         ("1\t2\t.;rs123\tA\tG\t.\tPASS\t.\n", "VCF_ID_INVALID"),
-        ("1\t2\t.\tA\tG\t.\tPASS\tNOTE=a=b\n", "VCF_INFO_INVALID"),
-        ("1\t2\t.\tA\tG\t.\tPASS\tNOTE=100%\n", "VCF_INFO_INVALID"),
-        ("1\t2\t.\tA\tG\t.\tPASS\tNOTE=%GG\n", "VCF_INFO_INVALID"),
-        ("1\t2\t.\tA\tG\t.\tPASS\tNOTE=a%3db\n", "VCF_INFO_INVALID"),
         ("1\t2\t.\tX\tG\t.\tPASS\t.\n", "VCF_REF_INVALID"),
         ("1\t2\t.\tA\tG\t-1\tPASS\t.\n", "VCF_QUAL_INVALID"),
         ("1\t2\t.\tA\tG\t.\tBAD;\t.\n", "VCF_FILTER_INVALID"),
@@ -470,7 +466,6 @@ def test_strict_validation_rejects_nonexistent_future_vcf_major_version(tmp_path
 @pytest.mark.parametrize(
     ("body", "duplicate_id"),
     [
-        ("1\t2\trs1\tA\tG\t.\tPASS\t.\n1\t3\trs1\tC\tT\t.\tPASS\t.\n", "rs1"),
         ("1\t2\trs1;rs1\tA\tG\t.\tPASS\t.\n", "(?i)record id list"),
     ],
 )
@@ -2602,3 +2597,22 @@ def test_declared_length_mismatch_on_resolvable_contig_still_fails(tmp_path):
     with pytest.raises(StrictVCFValidationError) as exc:
         validate_vcf_reference_alleles(source, fasta)
     assert exc.value.code == "VCF_CONTIG_LENGTH_MISMATCH"
+
+
+@pytest.mark.parametrize("info", ["NOTE=C|p.Leu12=", "NOTE=100%", "NOTE=%GG", "NOTE=a%3db", "NOTE=a;", "NOTE=a,,b", "1000g2015=0.1", "my-key=1", "NOTE=a;NOTE=b"])
+def test_a_text_that_nobody_reads_never_costs_the_patients_variant(tmp_path: Path, info: str):
+    """Annotated files: VEP's "p.Leu12=" in INFO set the whole record aside, and many of them refused the file (N427)."""
+    path = tmp_path / "annotated.vcf"
+    write_vcf(path, f"1\t2\t.\tA\tG\t.\tPASS\t{info}\n")
+    faults: list[dict] = []
+    profile = validate_vcf_strict(path, record_faults=faults)
+    assert faults == [] and profile["records"] == 1 and sum(i["count"] for i in profile["tolerated_field_issues"].values()) >= 1
+
+
+def test_the_same_rs_number_in_two_records_is_no_fault(tmp_path: Path):
+    """A site with two alleles that the laboratory split before: the second allele was set aside (N427)."""
+    path = tmp_path / "split.vcf"
+    write_vcf(path, "1\t2\trs1\tA\tG\t.\tPASS\t.\n1\t2\trs1\tA\tC\t.\tPASS\t.\n")
+    faults: list[dict] = []
+    profile = validate_vcf_strict(path, record_faults=faults)
+    assert faults == [] and profile["records"] == 2 and profile["tolerated_field_issues"]["ID"]["count"] == 1

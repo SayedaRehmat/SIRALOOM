@@ -3,6 +3,7 @@
 import { RoleFence } from "../../../../components/role-fence";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { apiJson } from "../../../../lib/api-client";
+import { openAnalysis } from "../../../../lib/open-analysis";
 import { useLanguage } from "../../../../lib/i18n";
 
 type Member = { id: string; member_identifier: string; relationship_to_proband: string; sex: string | null; affected_status: string; is_proband: boolean; sampled: boolean; specimen_id: string | null };
@@ -15,7 +16,7 @@ const EMPTY_MEMBER = { member_identifier: "", relationship_to_proband: "PROBAND"
 
 /** Standard pedigree symbols (Bennett et al., NSGC): square = male, circle = female, diamond = unknown; filled = affected; arrow = proband. */
 export default function PedigreePage() {
-  const { t, label } = useLanguage();
+  const { t, label, say } = useLanguage();
   const [members, setMembers] = useState<Member[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [message, setMessage] = useState("");
@@ -36,9 +37,10 @@ export default function PedigreePage() {
     const id = window.localStorage.getItem("siraloom.case_id") ?? "";
     if (!id) { setMessage(t("pedigree.noCase")); return; }
     setCaseId(id);
-    const analysis = window.localStorage.getItem("siraloom.analysis_id") ?? "";
-    setAnalysisId(analysis);
-    if (analysis) apiJson(`/analyses/${analysis}/family-genotypes`).then(setGenotypes).catch(() => setGenotypes(null));
+    openAnalysis().then(analysis => {
+      setAnalysisId(analysis);
+      if (analysis) apiJson(`/analyses/${analysis}/family-genotypes`).then(setGenotypes).catch(() => setGenotypes(null));
+    }).catch(() => undefined);   // load() below says why
     load(id).catch(e => setMessage(e instanceof Error ? e.message : String(e)));
   }, [t, load]);
 
@@ -193,7 +195,7 @@ export default function PedigreePage() {
               {genotypes?.status === "SUCCEEDED" && <p role="status">{t("pedigree.genotypesRead")}: {(genotypes.samples ?? []).join(", ")} · {genotypes.observations}{genotypes.scope === "CANDIDATE_VARIANTS" ? ` · ${t("pedigree.genotypesCandidates")}` : ""}</p>}
               {!!genotypes?.missing_samples?.length && <p className="form-message" role="alert">{t("pedigree.genotypesMissing")}: {genotypes.missing_samples.join(", ")}</p>}
               {genotypes?.merged_file && <p className="form-message" role="alert">{t("pedigree.genotypesMerged")}{genotypes.not_examined ? ` ${t("pedigree.genotypesNotExamined")}: ${genotypes.not_examined}.` : ""}</p>}
-              {genotypes?.status === "FAILED" && <p className="form-message" role="alert">{genotypes.error}</p>}
+              {genotypes?.status === "FAILED" && <p className="form-message" role="alert">{say(genotypes.error)}</p>}
               {genotypes?.status === "NOT_RUN" && <p>{t("pedigree.genotypesNotRun")}</p>}
               <button className="secondary" type="button" disabled={genotypes?.status === "READING"} onClick={() => void readGenotypes()}>{genotypes?.status === "READING" ? t("pedigree.genotypesReading") : t("pedigree.genotypesReadButton")}</button>
             </>}

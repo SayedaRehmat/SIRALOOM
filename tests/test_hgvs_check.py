@@ -66,3 +66,14 @@ def test_vep_without_its_own_fasta_uses_the_pinned_reference_package(tmp_path):
     own = SimpleNamespace(provider_id="VEP", fasta="/own.fa", fasta_sha256=None)
     _bind_reference_fasta_for_hgvs(db, analysis, own)
     assert own.fasta == "/own.fa"
+
+
+def test_a_gene_without_a_protein_is_described_with_n():
+    """RNU4-2 (ReNU syndrome) and other RNA genes: VEP writes n., as HGVS asks. Their reports could not be made."""
+    def rna(ref, alt, n):
+        return {**_f(ref, alt, f"ENST00000363046.1:{n}", transcript="ENST00000363046.1", effect="non_coding_transcript_exon_variant"), "gene": "RNU4-2"}
+
+    assert check_finding(rna("T", "TA", "n.64_65insT"), strand=-1)["status"] == "PASS"
+    assert check_finding(rna("T", "C", "n.70A>G"), strand=-1)["status"] == "PASS"
+    assert check_finding(rna("T", "C", "n.70A>C"), strand=-1)["status"] == "FAIL"      # a wrong base is still found
+    assert check_finding(rna("T", "C", "n.70A>G") | {"hgvs": {"c": "ENST00000363046:n.70A>G"}}, strand=-1)["status"] == "FAIL"

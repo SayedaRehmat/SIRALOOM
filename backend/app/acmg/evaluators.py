@@ -192,6 +192,24 @@ def _in_words(consequence: Any) -> str:
     return str(consequence or "of another kind").replace("_", " ")
 
 
+_TWO_COPIES = re.compile(r"\bhomo(?:zygotes?|zygous)?\b|\bhemi(?:zygotes?|zygous)?\b|homo- or hemi", re.I)
+
+
+def _people_the_panel_excludes(cfg: dict[str, Any], observations: list[dict[str, Any]]) -> str | None:
+    """Eleven rule sets of ClinGen panels allow PM2 only without (or with at most one) person who has two copies, or the only copy of X."""
+    text = " ".join(str(t.get("text") or "") for t in cfg.get("specification_text") or [] if isinstance(t, dict))
+    if not _TWO_COPIES.search(text):
+        return None
+    listed = [o for o in observations if o.get("population_level") == "GLOBAL" and o.get("availability") == "AVAILABLE"]
+    two = max((_int(o.get("homozygote_count")) or 0 for o in listed), default=0)
+    carriers = max((_int(o.get("allele_count")) or 0 for o in listed), default=0)
+    if two:
+        return f"Rare enough, but the expert panel also limits the people with two copies, and gnomAD lists {two}: the reviewer decides PM2."
+    if carriers and re.search(r"hemi", text, re.I):
+        return "Rare enough, but the expert panel also limits the men with the variant on their only X chromosome: look them up in gnomAD, then decide PM2."
+    return None
+
+
 def evaluate_pm2(
     observations: list[dict[str, Any]],
     *,
@@ -268,6 +286,13 @@ def evaluate_pm2(
     qualifying = [o for o in eligible if o["an"] >= min_an and rare(o["af"])]
     # If an observation is common above the configured threshold, PM2 is not met.
     disqualifying = [o for o in eligible if o["an"] >= min_an and not rare(o["af"])]
+    if disqualifying and all(o.get("ac") == 1 for o in disqualifying):
+        # One person in a group of which few people were read: gnomAD gives no filtering frequency for it either.
+        return EvaluatorResult(
+            "PM2", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+            "Only one person of the group has the variant, and few people of it were read: its frequency says nothing certain, so the reviewer decides PM2.",
+            metadata={"threshold_af": max_af, "minimum_an": min_an, "single_carrier": disqualifying},
+        )
     if disqualifying:
         return EvaluatorResult(
             "PM2", False, None, "PATHOGENIC", "NOT_MET",
@@ -294,6 +319,8 @@ def evaluate_pm2(
             metadata={"threshold_af": max_af, "minimum_an": min_an},
         )
 
+    if two_copies := _people_the_panel_excludes(cfg, observations):
+        return EvaluatorResult("PM2", False, None, "PATHOGENIC", "REQUIRES_REVIEW", two_copies, metadata={"threshold_af": max_af, "minimum_an": min_an})
     evidence_ids = tuple(str(o["observation_id"]) for o in qualifying if o.get("observation_id"))
     return EvaluatorResult(
         "PM2", True, strength, "PATHOGENIC", "PROPOSED",
@@ -337,7 +364,7 @@ def evaluate_ba1_bs1(
             "Available population observations contain invalid frequency metrics; this criterion cannot be proposed.",
             metadata={"invalid_population_observations": invalid},
         )
-    candidates = []
+    candidates, single = [], []
     for obs in selected:
         if obs.get("availability", "AVAILABLE") != "AVAILABLE":
             continue
@@ -348,7 +375,7 @@ def evaluate_ba1_bs1(
         # The specification text decides whether the bound is inclusive ("≥") or strict (">").
         common = af > threshold if cfg.get("comparison") == "GREATER_THAN" else af >= threshold
         if an >= min_an and common:
-            candidates.append({**obs, "af": af, "an": an})
+            (single if _ac == 1 else candidates).append({**obs, "af": af, "an": an})
 
     if not candidates and _absent_at_called_site(observations, minimum_allele_number=min_an):
         return EvaluatorResult(
@@ -374,6 +401,12 @@ def evaluate_ba1_bs1(
             metadata={"threshold_af": threshold, "minimum_an": min_an, "observations": candidates},
         )
 
+    if single:
+        return EvaluatorResult(
+            criterion, False, None, "BENIGN", "REQUIRES_REVIEW",
+            f"Only one person of the group has the variant, and few people of it were read: that is no proof that it is common, so the reviewer decides {criterion}.",
+            metadata={"threshold_af": threshold, "minimum_an": min_an, "single_carrier": single},
+        )
     incomplete = _incomplete_observations(selected, minimum_allele_number=min_an)
     if incomplete:
         return EvaluatorResult(
@@ -638,6 +671,7 @@ def evaluate_pvs1(
         "allowed_consequences": sorted(allowed),
         "nmd_predicted": nmd_predicted,
         "nmd_method": nmd.get("method"),
+        "nmd_reason": nmd.get("reason"),
         "transcript": variant.get("transcript"),
         "mane_select": mane_select,
         "decision_tree": "ClinGen SVI PVS1 decision tree (Abou Tayoun et al. 2018, doi:10.1002/humu.23626, Figure 1)",
@@ -653,8 +687,8 @@ def evaluate_pvs1(
         return EvaluatorResult(
             "PVS1", True, "VERY_STRONG", "PATHOGENIC", "PROPOSED",
             f"PVS1: {', '.join(null_terms)} on the MANE Select transcript {variant.get('transcript') or ''}".rstrip()
-            + "; NMD is predicted (the premature termination codon is not in the 3'-most exon or the 3'-most 50 bp "
-            f"of the penultimate exon; VEP NMD plugin), and {mechanism_source}. "
+            + f"; NMD is predicted ({nmd.get('reason') or 'the premature stop is not in the last exon or the last 50 bases before the last exon junction'}), "
+            f"and {mechanism_source}. "
             "ClinGen SVI decision tree, nonsense/frameshift branch. The reviewer confirms the exon is "
             "present in all biologically relevant transcripts and is not enriched for frequent LoF variants in the "
             "general population.",
@@ -666,9 +700,11 @@ def evaluate_pvs1(
     elif not null_terms:
         why = "the consequence is not nonsense or frameshift (splice, initiation codon and deletion branches need review)"
     elif nmd_predicted is None:
-        why = "NMD prediction is unavailable (the laboratory's VEP contract does not include the NMD plugin)"
+        why = (f"whether the RNA is broken down (NMD) is not known: {nmd['reason']}" if nmd.get("reason") else
+               "NMD prediction is unavailable (the laboratory's VEP contract does not include the NMD plugin)")
     elif nmd_predicted is False:
-        why = ("NMD is not predicted (premature stop in the 3'-most exon, the 3'-most 50 bp of the penultimate exon or the first 100 coding "
+        why = (f"NMD is not predicted: {nmd['reason']}; the tree then depends on whether the truncated region is critical to protein function"
+               if nmd.get("reason") else "NMD is not predicted (premature stop in the 3'-most exon, the 3'-most 50 bp of the penultimate exon or the first 100 coding "
                "bases, or a gene with one exon); "
                "the tree then depends on whether the truncated region is critical to protein function")
     else:
@@ -733,6 +769,33 @@ def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, An
     cited = ", ".join(f"{m['accession']} {m['protein_change']} ({m['classification']}; {m['review_status']})"
                       for m in chosen[:5])
     metadata = {"protein": protein, "matches": chosen[:20], "residue_records_seen": len(residue_matches)}
+    if criterion == "PS1" and chosen and all(str(m.get("classification") or "").strip().lower() == "likely pathogenic" for m in chosen):
+        # Richards et al. 2015 ask for an established pathogenic variant. With a likely pathogenic one, expert panels of ClinGen
+        # used PS1 as strong for 2 of 53 variants, as moderate for 12.
+        return EvaluatorResult(
+            "PS1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+            f"PS1 needs your decision: ClinVar lists the same amino acid change, but only as likely pathogenic: {cited}. "
+            "Expert panels then mostly use a lower strength or none.", metadata=metadata)
+    if criterion == "PM5" and chosen:
+        from backend.app.acmg.grantham import distance
+
+        # Richards et al. 2015 ask for a pathogenic neighbor; ACGS 2024: with a likely pathogenic one at most supporting, and
+        # the new change must be as severe. Expert panels of ClinGen used PM5 for 69 % of the variants that pass here, for 36 to 56 % of the others.
+        pathogenic = [m for m in chosen if str(m.get("classification") or "").strip().lower() != "likely pathogenic"]
+        own = distance(protein.get("reference_aa"), protein.get("alternate_aa"))
+        known = [d for m in pathogenic if (d := distance(protein.get("reference_aa"), m.get("alternate_aa"))) is not None]
+        metadata.update(grantham=own, grantham_of_known=sorted(known))
+        if not pathogenic:
+            return EvaluatorResult(
+                "PM5", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                f"PM5 needs your decision: ClinVar lists a different change at this amino acid, but only as likely pathogenic: {cited}. "
+                "Then PM5 counts at most as supporting (ACGS 2024).", metadata=metadata)
+        if own is None or not known or own < min(known):
+            return EvaluatorResult(
+                "PM5", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                f"PM5 needs your decision: ClinVar lists a pathogenic change at this amino acid ({cited}), but this one is milder: Grantham distance "
+                f"{'unknown' if own is None else own}, of the known change {min(known) if known else 'unknown'}. The new change must be at least as severe (ACGS 2024).",
+                metadata=metadata)
     if chosen:
         strength = "STRONG" if criterion == "PS1" else "MODERATE"
         what = ("the same amino acid change" if criterion == "PS1"
@@ -756,6 +819,7 @@ def evaluate_ps1_pm5(variant: dict[str, Any], residue_matches: list[dict[str, An
 
 
 INFRAME_LENGTH_CHANGE = frozenset({"inframe_insertion", "inframe_deletion", "stop_lost"})
+IN_FRAME = frozenset({"inframe_insertion", "inframe_deletion", "protein_altering_variant"})
 
 
 def evaluate_pm4(variant: dict[str, Any], *, pvs1_proposed: bool) -> EvaluatorResult:
@@ -763,6 +827,15 @@ def evaluate_pm4(variant: dict[str, Any], *, pvs1_proposed: bool) -> EvaluatorRe
     terms = {t.strip() for t in str(variant.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
     hits = sorted(terms & INFRAME_LENGTH_CHANGE)
     mane = str(variant.get("transcript_selection_status") or "").startswith("SELECTED_MANE_SELECT")
+    if terms & PVS1_NULL_CANDIDATES and (hits or "protein_altering_variant" in terms) and not pvs1_proposed:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM4 needs your decision: this variant also destroys a splice site or the start, a stop or the reading frame. "
+                               "Decide PVS1 first: PM4 is not counted together with it (Abou Tayoun et al. 2018).",
+                               metadata={"consequence": variant.get("consequence")})
+    if "protein_altering_variant" in terms and not hits:
+        return EvaluatorResult("PM4", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM4 needs your decision: VEP says only that the protein changes. Look whether its length changes.",
+                               metadata={"consequence": variant.get("consequence")})
     if not hits:
         return EvaluatorResult("PM4", False, None, "PATHOGENIC", "NOT_MET",
                                "PM4 not met: the consequence is not an in-frame insertion/deletion or stop-loss.",
@@ -778,7 +851,7 @@ def evaluate_pm4(variant: dict[str, Any], *, pvs1_proposed: bool) -> EvaluatorRe
     return EvaluatorResult(
         "PM4", True, "MODERATE", "PATHOGENIC", "PROPOSED",
         f"PM4: {', '.join(hits)} on the MANE Select transcript changes the protein length (Richards et al. 2015). "
-        "The reviewer confirms the region is not a repeat.",
+        "The reviewer confirms the region is not a repeat. For a single amino acid many expert panels use only supporting.",
         metadata={"consequence": variant.get("consequence")},
     )
 
@@ -868,15 +941,19 @@ def evaluate_pm1(variant: dict[str, Any], gene_entry: dict[str, Any] | None) -> 
     variation. Other genes, and regions the laboratory has not curated, stay with the reviewer.
     """
     terms = _consequence_terms(variant.get("consequence"))
-    if terms and "missense_variant" not in terms:
+    if terms and not terms & ({"missense_variant"} | IN_FRAME):
         return EvaluatorResult("PM1", False, None, "PATHOGENIC", "NOT_MET",
-                               f"PM1 not met: it is applied to missense changes and this variant is "
+                               f"PM1 not met: it is applied to missense and in-frame changes and this variant is "
                                f"{_in_words(variant.get('consequence'))}.", metadata={"consequence": variant.get("consequence")})
     regions = (gene_entry or {}).get("pm1_regions") if "PM1" in ((gene_entry or {}).get("criteria") or []) else None
     if not regions:
         return EvaluatorResult("PM1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
                                "PM1 needs the laboratory's hot-spot or functional-domain curation for this gene "
                                "(Settings: gene list for PP2, BP1, BS2 and PM1); the reviewer decides.",
+                               metadata={"gene_curation": gene_entry})
+    if "missense_variant" not in terms:
+        return EvaluatorResult("PM1", False, None, "PATHOGENIC", "REQUIRES_REVIEW",
+                               "PM1 needs your decision: amino acids are lost or added in the reading frame. Look whether they lie in a curated region of this gene.",
                                metadata={"gene_curation": gene_entry})
     protein = variant.get("protein") if isinstance(variant.get("protein"), dict) else None
     position = _int((protein or {}).get("position"))
@@ -945,17 +1022,12 @@ def evaluate_splicing_pp3_bp4(variant_context: dict[str, Any], splice: dict[str,
     raise ValueError("criterion must be PP3 or BP4")
 
 
-_INTRON_OFFSET = re.compile(r"c\.[-*]?\d+([+-])(\d+)")
+_INTRON_OFFSET = re.compile(r"\d([+-])(\d+)")
 
 
-def _intronic_offset(hgvs_c: str | None) -> int | None:
-    """Signed distance into the intron from the nearest exon (c.123+8 -> 8, c.124-25 -> -25)."""
-    if not hgvs_c:
-        return None
-    match = _INTRON_OFFSET.search(str(hgvs_c).split(":")[-1])
-    if not match:
-        return None
-    return int(match.group(2)) * (1 if match.group(1) == "+" else -1)
+def _intronic_offsets(hgvs_c: str | None) -> list[int]:
+    """Signed distances into the intron from the nearest exon, one for each end of the change (c.123+8 -> 8, c.124-25_124-9del -> -25, -9)."""
+    return [int(n) * (1 if sign == "+" else -1) for sign, n in _INTRON_OFFSET.findall(str(hgvs_c or "").split(":")[-1])]
 
 
 def evaluate_bp7(variant_context: dict[str, Any], splice: dict[str, Any]) -> EvaluatorResult:
@@ -965,13 +1037,16 @@ def evaluate_bp7(variant_context: dict[str, Any], splice: dict[str, Any]) -> Eva
     maximum delta score <= 0.1. Without a SpliceAI result BP7 is left to the reviewer.
     """
     terms = {t.strip() for t in str(variant_context.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
-    splice_terms = terms & {"splice_region_variant", "splice_donor_variant", "splice_acceptor_variant",
-                            "splice_donor_5th_base_variant", "splice_donor_region_variant",
-                            "splice_polypyrimidine_tract_variant"}
-    offset = _intronic_offset(variant_context.get("hgvs_c"))
+    offsets = _intronic_offsets(variant_context.get("hgvs_c"))
+    offset = offsets[0] if offsets else None
     synonymous = "synonymous_variant" in terms
-    deep_intronic = "intron_variant" in terms and offset is not None and (offset >= 7 or offset <= -21)
-    if splice_terms or not (synonymous or deep_intronic):
+    # Both ends of a deletion must lie outside; +7 and +8 still carry VEP's name splice_region_variant.
+    deep_intronic = "intron_variant" in terms and bool(offsets) and all(o >= 7 for o in offsets) | all(o <= -21 for o in offsets)
+    if synonymous and "splice_region_variant" in terms:
+        return EvaluatorResult("BP7", False, None, "BENIGN", "REQUIRES_REVIEW",
+                               "BP7 needs your decision: the variant is synonymous but lies in the first or last three bases of the exon, where it can "
+                               "change splicing.")
+    if terms & PVS1_NULL_CANDIDATES or not (synonymous or deep_intronic):
         return EvaluatorResult("BP7", False, None, "BENIGN", "NOT_MET",
                                "BP7 applies to synonymous variants and intronic variants at or beyond +7/-21 outside splice "
                                "regions (ClinGen SVI splicing, Walker et al. 2023).")

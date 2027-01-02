@@ -269,6 +269,7 @@ def test_an_updated_order_does_not_erase_what_the_laboratory_entered(db):
     (lambda b: b["entry"][1]["resource"].update(identifier=[{"value": ["MRN"]}]), "Patient.identifier must be text"),
     (lambda b: b["entry"][1]["resource"].update(identifier=[]), "Patient.identifier"),
     (lambda b: b["entry"][1]["resource"]["name"][0].update(family="A\x00B"), "NUL"),
+    (lambda b: b["entry"][1]["resource"]["name"][0].update(family="A\ud800"), "half of a character"),   # N474
 ])
 def test_a_fhir_order_with_a_wrong_value_is_refused_with_its_name(db, change, reason):
     credential, _ = _credential(db)
@@ -282,3 +283,39 @@ def test_an_hl7_message_with_nul_characters_is_refused(db):
     credential, _ = _credential(db)
     ack, code = service.receive_hl7_bytes(db, credential=credential, data=OML.encode("utf-16"))
     assert code == "AR"
+
+
+def test_an_earlier_result_never_arrives_after_its_correction(db):
+    """The line was down when the first report was signed; its repeat would replace the corrected result at the hospital (N440)."""
+    first = _signed_report(db)
+    waiting = service.queue_result(db, first)
+    db.commit()
+    corrected = SimpleNamespace(**{**vars(first), "id": uuid4(), "supersedes_report_id": first.id})
+    newest = service.queue_result(db, corrected)
+    db.commit()
+    sent = []
+
+    def sender(url, payload, content_type):
+        sent.append(hl7v2.parse(payload).control_id)
+        return 200, hl7v2.acknowledgement(hl7v2.parse(payload), code="AA", control_id="X")
+
+    service.deliver_pending(db, now=datetime.now(UTC) + timedelta(days=2), https_sender=sender)
+    assert sent == [newest.control_id] and db.get(IntegrationMessage, waiting.id).status == "SUPERSEDED"
+    with pytest.raises(ValueError):
+        service.retry_message(db, waiting)
+
+
+def test_a_message_refused_again_answers_with_the_reason_of_today(db):
+    """The laboratory corrects the first reason; the second one must not be hidden behind the old answer."""
+    credential, _ = _credential(db)
+    wrong = OML.replace("WES-TRIO", "WES-NEW")
+    assert "not mapped" in service.receive_hl7_order(db, credential=credential, text=wrong)[0]
+    set_policy(db, organization_id=db.info["org"], key="ORDER_TEST_CODES", sop_reference="SOP-IT-001", reason="The new test code was added",
+               actor_id=db.info["user"], value={"codes": [{"code": "WES-NEW", "resource_profile_id": "WES_GRCh38_STANDARD"}]})
+    db.add(Case(id=uuid4(), organization_id=db.info["org"], case_identifier="ORD-7781", status="DRAFT", priority="ROUTINE", language="en",
+                clinical_context={"patient": {"medical_record_number": "ANOTHER"}}, created_by=db.info["user"]))
+    db.commit()
+    ack, code = service.receive_hl7_order(db, credential=credential, text=wrong)
+    assert code == "AE" and "another patient" in ack
+    row = db.scalar(select(IntegrationMessage))
+    assert "another patient" in row.error and db.scalar(select(func.count(IntegrationMessage.id))) == 1

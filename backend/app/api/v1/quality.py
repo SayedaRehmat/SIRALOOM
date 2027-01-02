@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, FiniteFloat
 from sqlalchemy import or_, select
+from backend.app.review.signed import refuse_after_signature
 from backend.app.auth.authorization import (
     CASE_WRITE_ROLES,
     READ_ROLES,
@@ -58,6 +59,7 @@ def _obs(o):
 def _lock_analysis_for_qc_write(db, analysis):
     """Serialize QC mutations with report sign-out on the analysis row."""
     db.refresh(analysis, with_for_update=True)
+    refuse_after_signature(db, analysis.id, for_a_revised_report=True)
 
 @router.post("/assays", status_code=201)
 def create_assay(body: AssayInput, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):

@@ -140,3 +140,37 @@ def test_a_damaged_backup_is_refused_before_anything_is_changed(tmp_path):
                             env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"})
     assert result.returncode != 0 and "Nothing was changed" in result.stdout + result.stderr
     assert "pg_restore" not in (calls.read_text() if calls.exists() else "")
+
+
+def _restore(app, tmp_path, backup):
+    (tmp_path / "bin/docker").write_text("#!/bin/sh\ncase \"$*\" in *psql*) echo 0;; esac\n")
+    return subprocess.run(["bash", str(app / "siraloomctl"), "restore", str(backup)], capture_output=True, text=True,
+                          env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"})
+
+
+def test_a_restore_on_a_new_server_keeps_the_license_and_the_second_sign_in_step(tmp_path):
+    """The old server is gone. The new installation had its own numbers: the license did not fit and nobody with a second step came in (N445)."""
+    app, _ = _install(tmp_path)
+    settings = (app / ".env").read_text()
+    (app / ".env").write_text(settings + 'INSTALLATION_ID=old-id\nLOCAL_AUTH_SECRET=old-secret\nPOSTGRES_PASSWORD=old-db\nSMTP_HOST=mail.lab\nSMTP_PORT=25\n')
+    assert _run(app, tmp_path).returncode == 0
+    backup = next((tmp_path / "data/backups").glob("siraloom-backup-*"))
+    (app / ".env").write_text(settings + 'INSTALLATION_ID=new-id\nLOCAL_AUTH_SECRET=new-secret\nPOSTGRES_PASSWORD=new-db\nSMTP_HOST=\nSMTP_PORT=587\n')
+    result = _restore(app, tmp_path, backup)
+    assert result.returncode == 0, result.stdout + result.stderr
+    now = dict(line.split("=", 1) for line in (app / ".env").read_text().splitlines() if "=" in line)
+    assert (now["INSTALLATION_ID"], now["LOCAL_AUTH_SECRET"]) == ("old-id", "old-secret")
+    assert "restart: SMTP_HOST SMTP_PORT" in result.stderr        # named, not taken: a test copy sends nothing
+    assert (now["POSTGRES_PASSWORD"], now["SMTP_HOST"]) == ("new-db", "") and (app / ".env").stat().st_mode & 0o77 == 0
+
+
+@pytest.mark.parametrize("made,installed,works", [("1.0.0-rc9", "1.0.0-rc10", True), ("1.0.0", "1.0.0-rc10", False), ("1.0.0-rc10", "1.0.0", True),
+                                                  ("1.1.0", "1.0.0", False), ("1.0.0", "1.0.0", True)])
+def test_a_backup_of_a_newer_version_is_refused(tmp_path, made, installed, works):
+    app, _ = _install(tmp_path)
+    env = (app / ".env").read_text()
+    (app / ".env").write_text(env.replace("1.0.0-test", made))
+    assert _run(app, tmp_path).returncode == 0
+    (app / ".env").write_text(env.replace("1.0.0-test", installed))
+    result = _restore(app, tmp_path, next((tmp_path / "data/backups").glob("siraloom-backup-*")))
+    assert (result.returncode == 0) is works and ("newer than this installation" in result.stderr) is not works

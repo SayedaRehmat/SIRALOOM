@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
+from backend.app.review.signed import refuse_after_signature
 from backend.app.application.analysis import resume_analysis
 from backend.app.application.case_export import enqueue_case_export
 from backend.app.auth.authorization import (
@@ -106,6 +107,7 @@ def create_report(analysis_id: UUID, payload: ReportCreate, db: Session = Depend
     if analysis is None:
         raise HTTPException(status_code=404, detail="Analysis not found")
     db.refresh(analysis, with_for_update=True)
+    refuse_after_signature(db, analysis.id, for_a_revised_report=True)
 
     # Report version allocation and case-level source data are case-scoped.
     # Follow the sign-out lock order: Analysis, then Case.
@@ -314,6 +316,7 @@ def finalize(report_id: UUID, payload: ReportSignoutRequest, db: Session = Depen
         }
     if report.status != "DRAFT":
         raise HTTPException(status_code=409, detail=f"Report cannot be finalized from status {report.status}")
+    refuse_after_signature(db, report.analysis_id, for_a_revised_report=True)
     from backend.app.reporting.hgvs_check import blocking_problems
 
     signed_problems = blocking_problems((getattr(report, "content_json", None) or {}).get("findings") or [])
@@ -389,6 +392,7 @@ def finalize(report_id: UUID, payload: ReportSignoutRequest, db: Session = Depen
 @router.post("/analyses/{analysis_id}/reportability/evaluate")
 def evaluate_reportability(analysis_id: UUID, db: Session = Depends(get_db), principal: Principal = Depends(get_current_principal)):
     analysis = get_accessible_analysis(analysis_id, db, principal, "write"); require_role(principal, CASE_WRITE_ROLES)
+    refuse_after_signature(db, analysis.id, for_a_revised_report=True)
     try:
         decisions = evaluate_analysis(db, analysis)
     except ValueError as exc:
@@ -453,6 +457,7 @@ def finalize_reportability_decision(decision_id: UUID, payload: ReportabilityDec
             raise HTTPException(status_code=404, detail="Reportability decision not found") from exc
         raise
     require_role(principal, REPORT_FINALIZE_ROLES)
+    refuse_after_signature(db, analysis.id, for_a_revised_report=True)
     _require_reportability_variant(analysis, decision.variant_id, db)
     try:
         out = finalize_reportability(db, decision_id=decision_id, reviewer_id=principal.user_id, expected_version=payload.expected_version, disposition=payload.disposition, reason=payload.reason)

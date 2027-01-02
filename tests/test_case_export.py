@@ -484,3 +484,15 @@ def test_a_case_with_an_archived_analysis_can_still_be_exported(tmp_path):
         assert not [n for n in archive.namelist() if n.startswith("artifacts/")]
         listed = json.loads(archive.read("case_manifest.json"))["artifacts"][0]
     assert listed["removed_when_archived"] and listed["sha256"] == "a" * 64
+
+
+def test_a_history_package_does_not_contain_the_earlier_packages(tmp_path):
+    db, case, export = _case_export_fixture()
+    db.add(Artifact(id=uuid4(), case_id=case.id, filename="case_export_X.zip", artifact_type="AUDIT_PACKAGE", media_type="application/zip",
+                    storage_uri=(tmp_path / "earlier.zip").as_uri(), sha256="b" * 64, size_bytes=5, metadata_json={}))
+    db.commit()
+    package = build_case_export(db, export=export, store=ArtifactStore(str(tmp_path)))
+    with zipfile.ZipFile(local_path_from_uri(package.storage_uri)) as archive:
+        assert not [n for n in archive.namelist() if n.endswith(".zip")]
+        listed = json.loads(archive.read("case_manifest.json"))["artifacts"][0]
+    assert listed["not_included"] and listed["sha256"] == "b" * 64

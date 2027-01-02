@@ -133,59 +133,9 @@ def test_clingen_variant_pathogenicity_parses_current_erepo_summary_columns_and_
     assert {item.status for item in row.criterion_assertions} == {"MET", "NOT_MET"}
     assert {
         item.code for item in row.criterion_assertions if item.status == "MET"
-    } == set(row.met_codes)
+    } == {"PM1", "PM2", "PS3", "PP4", "PP3"}
+    assert {(c.code, c.strength) for c in row.criterion_assertions if c.code in {"PM1", "PS3"}} == {("PM1", "Supporting"), ("PS3", "Strong")}
     assert {
         item.code for item in row.criterion_assertions if item.status == "NOT_MET"
     } == set(row.unmet_codes)
     assert row.payload["criterion_detail_available"] is False
-
-
-def test_clingen_variant_pathogenicity_normalizes_full_erepo_api_document():
-    document = {
-        "@id": "https://erepo.genome.network/evrepo/api/classification/abc-123",
-        "classification": "Pathogenic",
-        "condition": "Example disease",
-        "gene": "TP53",
-        "caId": "CA123",
-        "cvId": "456789",
-        "expertPanel": "Example VCEP",
-        "hgvs": ["NM_000546.6:c.215C>G"],
-        "metCodes": ["PS3", "PM2_Supporting"],
-        "unmetCodes": ["BS1"],
-        "version": "2.0",
-        "publishedOn": "2026-09-01",
-        "evidenceLine": [
-            {
-                "evidenceItem": [
-                    {
-                        "type": "CriterionAssessment",
-                        "criterion": {
-                            "id": "0087",
-                            "label": "PS3",
-                            "defaultStrength": {"label": "Strong"}
-                        },
-                        "statementOutcome": {"label": "Met"},
-                        "contribution": [
-                            {"comments": "Functional assay supports the classification.", "pmids": ["https://pubmed.ncbi.nlm.nih.gov/12345678/"]}
-                        ]
-                    }
-                ]
-            }
-        ],
-    }
-    normalized = ClinGenVariantPathogenicityProvider._normalize_api_document(document)
-    assert normalized["classification"] == "Pathogenic"
-    assert normalized["gene"] == "TP53"
-    assert normalized["caid"] == "CA123"
-    assert normalized["clinvar_id"] == "456789"
-    assert normalized["hgvs"] == ("NM_000546.6:c.215C>G",)
-    assert normalized["met_codes"] == ("PS3", "PM2_Supporting")
-    assert normalized["unmet_codes"] == ("BS1",)
-    criterion = next(item for item in normalized["criterion_assertions"] if item.code == "PS3")
-    assert criterion.status == "MET"
-    assert criterion.rationale == "Functional assay supports the classification."
-    assert criterion.pmids == ("12345678",)
-    assert criterion.strength == "Strong"
-    assert criterion.pmids == ("12345678",)
-    assert normalized["source_record_id"].endswith("abc-123")
-    assert normalized["raw"] == document

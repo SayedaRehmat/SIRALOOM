@@ -15,6 +15,8 @@ from backend.app.domain.schemas import ReportCreate
 from backend.app.infrastructure.artifacts import compensation as compensation_api
 from backend.app.infrastructure.db.models import Analysis, Artifact, Case
 
+pytestmark = pytest.mark.usefixtures("no_signed_report")
+
 
 class _Database:
     def __init__(self, case, analysis):

@@ -18,8 +18,8 @@ import re
 from typing import Any
 
 _COMPLEMENT = str.maketrans("ACGTacgt", "TGCAtgca")
-_C_SUBSTITUTION = re.compile(r":c\.[^A-Za-z]*?([ACGT])>([ACGT])$")
-_VERSIONED = re.compile(r"^(ENST\d+|NM_\d+|NR_\d+|XM_\d+|LRG_\d+t\d+)\.\d+(\([^)]*\))?:c\.")
+_C_SUBSTITUTION = re.compile(r":[cn]\.[^A-Za-z]*?([ACGT])>([ACGT])$")
+_VERSIONED = re.compile(r"^(ENST\d+|NM_\d+|NR_\d+|XM_\d+|LRG_\d+t\d+)\.\d+(\([^)]*\))?:[cn]\.")   # n. for a gene without a protein, such as RNU4-2
 CODING_TERMS = frozenset({
     "missense_variant", "synonymous_variant", "stop_gained", "stop_lost", "start_lost", "frameshift_variant",
     "inframe_insertion", "inframe_deletion", "protein_altering_variant", "splice_acceptor_variant",

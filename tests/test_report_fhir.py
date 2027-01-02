@@ -31,7 +31,7 @@ def test_final_report_bundle_has_patient_report_and_reportable_variant_only():
     assert codes["48018-6"]["valueCodeableConcept"]["text"] == "BRCA2"
     assert codes["48004-6"]["valueCodeableConcept"]["text"] == "NM_000059.4:c.1A>G"
     assert codes["53037-8"]["valueCodeableConcept"]["text"] == "Pathogenic"
-    assert codes["53034-5"]["valueCodeableConcept"]["text"] == "heterozygous"
+    assert codes["53034-5"]["valueCodeableConcept"]["text"] == "Heterozygous"
     report_resource = bundle["entry"][2]["resource"]
     assert report_resource["code"]["coding"][0]["code"] == "51969-4" and len(report_resource["result"]) == 1
     assert bundle["entry"][0]["resource"]["gender"] == "female"

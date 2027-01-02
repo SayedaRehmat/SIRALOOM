@@ -36,6 +36,7 @@ from backend.app.adapters.clingen.gene_disease_validity import (
 from backend.app.adapters.clingen.variant_pathogenicity import (
     ClinGenVariantPathogenicityError,
     ClinGenVariantPathogenicityProvider,
+    names_of,
 )
 from backend.app.adapters.evidence.clinvar import ClinVarProviderError, ClinVarVCVProvider
 from backend.app.adapters.phenotype.hpo_obo import HPOOntologyError
@@ -508,6 +509,22 @@ def _answered_evidence_queries(db: Session, analysis_id: UUID) -> set[tuple]:
         ResourceExecutionRecord.metadata_json["execution_kind"].as_string().label("kind"),
     ).where(ResourceExecutionRecord.analysis_id == analysis_id, ResourceExecutionRecord.step_id == "build_evidence",
             ResourceExecutionRecord.status.in_(("SUCCESS", "NO_DATA"))))}
+
+
+def _failed_evidence_queries(db: Session, analysis_id: UUID) -> list[dict[str, object]]:
+    """Evidence queries that failed and were never answered, each reason once. An analysis that was interrupted skips the batches it
+    finished before: what had failed in them was forgotten, and the evidence step looked complete."""
+    rows = db.execute(select(
+        ResourceExecutionRecord.request_fingerprint, ResourceExecutionRecord.status, ResourceExecutionRecord.error_code,
+        ResourceExecutionRecord.error_message).where(
+        ResourceExecutionRecord.analysis_id == analysis_id, ResourceExecutionRecord.step_id == "build_evidence",
+        ResourceExecutionRecord.request_fingerprint.is_not(None))).all()
+    answered = {r.request_fingerprint for r in rows if r.status in {"SUCCESS", "NO_DATA"}}
+    failed: dict[tuple, int] = {}
+    for r in rows:
+        if r.status == "FAILED" and r.request_fingerprint not in answered:
+            failed[(r.error_code, r.error_message)] = failed.get((r.error_code, r.error_message), 0) + 1
+    return [{"code": code or "EVIDENCE_QUERY_FAILED", "message": message or "", "queries": n} for (code, message), n in failed.items()]
 
 
 def _batch_key(start: int, end: int, prefix: str = "") -> str:
@@ -4181,6 +4198,11 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                         if chunk:
                             yield chunk
 
+                    # Chunks stored before an interruption are not read again: their unreadable records count too.
+                    unreadable_before = sum(int(((m or {}).get("query_outcomes") or {}).get("SOURCE_RECORD_UNREADABLE") or 0) for m in db.scalars(
+                        select(ResourceExecutionRecord.metadata_json).where(
+                            ResourceExecutionRecord.analysis_id == analysis.id, ResourceExecutionRecord.step_id == "population",
+                            ResourceExecutionRecord.resource_id == resource.id, ResourceExecutionRecord.status == "SUCCEEDED")))
                     unreadable_population_records: list[dict] = []
                     population_variant_total = 0
                     population_context = {"analysis_id": analysis.id, "resource_id": resource.id, "now": _now(),
@@ -4296,26 +4318,27 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                                 response_sha256=_combined(result.response_hashes),
                             )
                             db.commit()
-                    if unreadable_population_records:
+                    unreadable_count = unreadable_before + len(unreadable_population_records)
+                    if unreadable_count:
                         allowed = max(5, int(population_variant_total * 0.001))
                         population_step.metadata_json = {
                             **(population_step.metadata_json or {}),
                             "unreadable_source_records": {
                                 "provider": provider.provider_id,
-                                "count": len(unreadable_population_records),
+                                "count": unreadable_count,
                                 "allowed": allowed,
                                 "examples": unreadable_population_records[:20],
                             },
                         }
                         db.add(population_step)
                         db.commit()
-                        if len(unreadable_population_records) > allowed:
+                        if unreadable_count > allowed:
                             raise ResourceConsumptionError(
                                 "POPULATION_SOURCE_RECORDS_UNREADABLE",
-                                f"{len(unreadable_population_records)} of {population_variant_total} variants had a "
+                                f"{unreadable_count} of {population_variant_total} variants had a "
                                 f"{provider.provider_id} record SIRALOOM could not read (more than {allowed}): the "
                                 "release looks damaged or of an unsupported layout. Example: "
-                                f"{unreadable_population_records[0]['reason']}",
+                                f"{unreadable_population_records[0]['reason'] if unreadable_population_records else 'seen before the interruption'}",
                             )
                 secondary_count = 0
                 secondary_limitations: list[dict] = []
@@ -5410,28 +5433,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             ))
 
                         gene = gene_symbol or ((normalized.get("gene") or {}).get("symbol")) or normalized.get("gene_symbol")
-                        hgvs_values: list[str] = []
-                        for consequence in normalized.get("hgvs_consequences") or []:
-                            if isinstance(consequence, str):
-                                hgvs_values.append(consequence)
-                            elif isinstance(consequence, dict):
-                                hgvs_values.extend(
-                                    value
-                                    for key in ("hgvs", "hgvsc", "hgvsp")
-                                    if isinstance((value := consequence.get(key)), str)
-                                    and value.strip()
-                                )
-                        raw_hgvs = normalized.get("hgvs")
-                        if isinstance(raw_hgvs, str) and raw_hgvs.strip():
-                            hgvs_values.append(raw_hgvs)
-                        elif isinstance(raw_hgvs, dict):
-                            hgvs_values.extend(
-                                value
-                                for key in ("c", "p", "hgvsc", "hgvsp")
-                                if isinstance((value := raw_hgvs.get(key)), str)
-                                and value.strip()
-                            )
-                        hgvs_values = list(dict.fromkeys(hgvs_values))
+                        hgvs_values = names_of(row, normalized)
                         if clingen_vp_provider is not None and clingen_vp_resource is not None and clingen_vp_execution is not None and gene:
                             query_material = {"analysis_id": str(analysis.id), "variant_id": str(row.id), "gene": gene, "hgvs": hgvs_values, "resource_id": str(clingen_vp_execution.resource_id), "resource_version": clingen_vp_execution.resource_version, "contract_hash": clingen_vp_execution.contract_hash}
                             request_fingerprint = hashlib.sha256(json.dumps(query_material, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -5709,6 +5711,10 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                 # outcome on persisted state, not this attempt's insertion count.
                 persisted_evidence_count = _count_persisted_evidence(db, analysis.id)
                 evidence_step.input_artifacts = [str(normalized_artifact.id)] if normalized_artifact else []
+                if completed_batches:
+                    told = {(item.get("code"), item.get("message")) for item in provider_limitations}
+                    provider_limitations.extend(item for item in _failed_evidence_queries(db, analysis.id)
+                                                if (item["code"], item["message"]) not in told)
                 from backend.app.domain.source_use import doubtful_sources, source_use
 
                 sources_used = source_use(db, analysis)

@@ -26,6 +26,12 @@ def test_only_text_that_can_be_stored_passes(raw, accepted):
     assert answer.json() == json.loads(raw) if accepted else "cannot be stored" in answer.json()["detail"]
 
 
+@pytest.mark.parametrize("kind", ["application/vnd.x+json", "application/fhir+json; charset=utf-8", "Application/JSON"])
+def test_every_kind_of_json_is_looked_at(kind):
+    """N474: the server reads all of them as JSON."""
+    assert TestClient(app).post("/echo", content=rb'{"a": "\ud800"}', headers={"content-type": kind}).status_code == 422
+
+
 def test_the_program_uses_it():
     from backend.app.main import app as program
 

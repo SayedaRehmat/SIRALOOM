@@ -102,3 +102,18 @@ def test_every_sentence_has_its_arabic_text():
     sentences = {text for f in cases for r in suggest(f) for text in (r["reason"], *r["check"])}
     assert len(sentences) >= 28
     assert not [s for s in sentences if translate(s) == s]
+
+
+def test_one_tested_parent_can_show_that_two_variants_are_on_different_copies():
+    """ClinGen SVI, PM3 v1.0, Phasing: the mother carries only the other variant, the father was not tested. It was "not known" before (N438)."""
+    from backend.app.review.suggestions import other_copy
+
+    assert other_copy({"PROBAND": "0/1", "MOTHER": "0/0"}, {"PROBAND": "0/1", "MOTHER": "0/1"}) is True
+    assert other_copy({"MOTHER": "0/1"}, {"MOTHER": "0/1"}) is False
+    for here, there in (({"MOTHER": "0/0"}, {"MOTHER": "0/0"}), ({"MOTHER": "1/1"}, {"MOTHER": "0/1"}), ({"MOTHER": "./."}, {"MOTHER": "0/1"}),
+                        ({"MOTHER": "0/0", "FATHER": "0/1"}, {"MOTHER": "0/1", "FATHER": "0/0"})):
+        assert other_copy(here, there) is None
+    facts = lambda opposite: _facts(mother="0/0", father=None, inheritance=frozenset({"AR"}),  # noqa: E731
+                                    neighbours=(Neighbour("PAH c.734T>C", "LIKELY_PATHOGENIC", None, opposite),))
+    strength = lambda f: [r["strength"] for r in suggest(f) if r["criterion"] == "PM3"]  # noqa: E731
+    assert (strength(facts(True)), strength(facts(False)), strength(facts(None))) == (["MODERATE"], [], [])

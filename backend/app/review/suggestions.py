@@ -12,7 +12,7 @@ from backend.app.acmg.family_evidence import (
     DeNovoObservation, InTransObservation, SegregationObservation, score_de_novo, score_pm3, score_segregation,
 )
 from backend.app.application.triage import KNOWN_PATHOGENIC, parental_origin
-from backend.app.domain.read_support import ReadLimits, _numbers
+from backend.app.domain.read_support import ReadLimits, _numbers, reference_read_well
 
 DECIDED = {"ACCEPTED", "MODIFIED", "REJECTED"}
 COUNTING = {"PROPOSED", "ACCEPTED", "MODIFIED"}
@@ -34,7 +34,8 @@ class Neighbour:
 
     name: str
     disease_causing: str | None      # PATHOGENIC, LIKELY_PATHOGENIC or None
-    side: str | None                 # M or F: the parent it came from
+    side: str | None                 # M or P: the parent it came from, when both were tested
+    other_copy: bool | None = None   # with one parent tested: on the other copy of the gene, or on the same one
 
 
 @dataclass(frozen=True)
@@ -64,10 +65,17 @@ def copies(genotype: str | None) -> tuple[int, int] | None:
     return None if any(a in {"", "."} for a in alleles) else (sum(a != "0" for a in alleles), len(alleles))
 
 
+def other_copy(here: dict[str, str], there: dict[str, str]) -> bool | None:
+    """One parent tested who carries exactly one of the two variants: they are on different copies (ClinGen SVI, PM3 v1.0, Phasing)."""
+    tested = [p for p in ("MOTHER", "FATHER") if copies(here.get(p)) and copies(there.get(p))]
+    if len(tested) != 1:
+        return None
+    carried = [copies(g[tested[0]])[0] for g in (here, there)]
+    return None if 2 in carried or carried == [0, 0] else 0 in carried
+
+
 def _clear_reference(parent: Relative, limits: ReadLimits) -> bool:
-    """The parent was read well and no read shows the variant. Values that the file does not have say nothing against it."""
-    depth, quality, reads = (_numbers(parent.reads.get(k)) for k in ("DP", "GQ", "AD"))
-    return not ((depth and depth[0] < limits.depth) or (quality and quality[0] < limits.genotype_quality) or (len(reads) == 2 and reads[1] > 0))
+    return reference_read_well(parent.genotype, parent.reads, limits)
 
 
 def _clear_carrier(patient: Relative, limits: ReadLimits) -> bool:
@@ -121,14 +129,14 @@ def _recessive(f: CaseFacts, patient: Relative, mother: Relative | None, father:
         return None
     best = None
     for other in f.neighbours:
-        if not other.disease_causing or (side and other.side and side == other.side):
+        if not other.disease_causing or (side and other.side and side == other.side) or other.other_copy is False:
             continue
-        trans = bool(side and other.side)
+        trans = bool(side and other.side) or other.other_copy is True
         score = score_pm3([InTransObservation("patient", other.disease_causing, trans)])
         if score.strength and (best is None or score.points > best[0]):
             best = (score.points, _row(
                 "PM3", score.strength, f"A second disease-causing variant stands in the same gene: {other.name}. "
-                + ("One came from each parent." if trans else "It is not known whether they are on different copies."),
+                + ("One came from each parent." if side and trans else "The tested parent carries only one of the two: they are on different copies." if trans else "It is not known whether they are on different copies."),
                 "Check that the second variant has its class without help from this one.", unknown))
     return best[1] if best else None
 
@@ -292,7 +300,8 @@ def for_variant(db, *, analysis, variant, gene, normalized, population, members,
         chromosome=str(variant.chromosome).removeprefix("chr").upper(), relatives=relatives, inheritance=frozenset(moi),
         states={a.criterion: a.state for a in assessments}, trio_status=trio[-1].status if trio else None,
         trio_error_rate=float(trio[-1].metric_value) if trio and trio[-1].metric_value is not None else None,
-        neighbours=tuple(Neighbour(name(v), class_of(v), one_parent(genotypes[v].get("MOTHER"), genotypes[v].get("FATHER"))) for v in same),
+        neighbours=tuple(Neighbour(name(v), class_of(v), one_parent(genotypes[v].get("MOTHER"), genotypes[v].get("FATHER")),
+                                   other_copy({r.relation: r.genotype for r in relatives}, genotypes[v])) for v in same),
         explained_by=tuple(name(v) for v in _explaining(db, analysis.id, disease, shown) if shown[v]["gene"] != gene), findings=tuple(listed),
         stretch=stretch_note(patient_stretches(db, analysis.id), variant.chromosome, variant.position),
         gene_specific_rules=any(a.specification_id and "GENERAL" not in str(a.specification_id) for a in assessments), limits=limits)

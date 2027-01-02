@@ -10,14 +10,14 @@ from backend.app.api.v1 import pedigree
 
 
 def test_a_second_mother_is_refused_and_a_correction_of_the_same_person_is_not():
-    mother = SimpleNamespace(id=uuid4(), relationship_to_proband="Mother")
+    mother = SimpleNamespace(id=uuid4(), relationship_to_proband="Mother", specimen_id=None)
     db = SimpleNamespace(scalars=lambda _q: SimpleNamespace(all=lambda: [mother]))
-    body = lambda role: SimpleNamespace(relationship_to_proband=role)  # noqa: E731
+    body = lambda role: SimpleNamespace(relationship_to_proband=role, sex=None, is_proband=False, specimen_id=None)  # noqa: E731
     with pytest.raises(HTTPException, match="already has a mother"):
-        pedigree._one_mother_one_father(db, uuid4(), body("Mother"))
-    pedigree._one_mother_one_father(db, uuid4(), body("Mother"), mother.id)
+        pedigree._check_person(db, uuid4(), body("Mother"))
+    pedigree._check_person(db, uuid4(), body("Mother"), mother.id)
     for other in ("Father", "Aunt", None):
-        pedigree._one_mother_one_father(db, uuid4(), body(other))
+        pedigree._check_person(db, uuid4(), body(other))
 
 
 def test_ps2_without_confirmed_parents_points_to_pm6():

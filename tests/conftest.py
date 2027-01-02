@@ -38,3 +38,9 @@ def pytest_collection_modifyitems(items):
 def client():
     return TestClient(app)
 
+
+
+@pytest.fixture
+def no_signed_report(monkeypatch):
+    """For tests whose small stand-in of the database knows no reports."""
+    monkeypatch.setattr("backend.app.review.signed.signature_refusal", lambda *_a, **_k: None)

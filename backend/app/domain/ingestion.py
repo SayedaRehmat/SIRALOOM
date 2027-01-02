@@ -360,6 +360,11 @@ def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
                 + ", ".join(unchecked_format_number_g)
                 + "."
             )
+        unusual = strict_profile.get("tolerated_field_issues") or {}
+        if unusual:
+            named = ", ".join(f"{key} ({value['count']})" for key, value in sorted(unusual.items(), key=lambda x: -x[1]["count"])[:5])
+            warnings.append(
+                f"Some texts of the file do not follow the VCF standard: {named}. SIRALOOM does not use these texts; all variants are kept.")
         if record_sieve and record_sieve["set_aside_count"]:
             warnings.append(
                 f"{record_sieve['set_aside_count']} record(s) break the VCF specification and cannot be read "
@@ -397,6 +402,7 @@ def _validate_vcf(p: Path, sieve_dir: Path) -> ValidationResult:
             "toolchain_validation_status": "PASS",
             "compression": compression,
             "warning_codes": strict_profile["warning_codes"],
+            **({"tolerated_field_issues": dict(list(unusual.items())[:50])} if unusual else {}),
             **({"record_sieve": record_sieve} if record_sieve else {}),
             # Taken out by the caller and kept beside the file, so that the analysis need not repeat the check.
             **({} if sieve["applied"] else {"_strict_profile": strict_profile}),

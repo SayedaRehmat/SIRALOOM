@@ -25,6 +25,63 @@ class CombinationMethodDecision:
     metadata: dict[str, Any]
 
 
+_OWN_SCORE = ("points-based system", "point-based combining", "points-based combining")
+_REPLACED = ("disregard", "replaces the combining rules")
+_IN_A_DOCUMENT = "complete table of criteria combinations"
+_SIDES = {"Pathogenic": "PATHOGENIC", "Benign": "BENIGN"}
+_CLASSES = {"Pathogenic": "PATHOGENIC", "Likely Pathogenic": "LIKELY_PATHOGENIC", "Likely Benign": "LIKELY_BENIGN", "Benign": "BENIGN"}
+
+
+def _rule_sets(raw_payload: dict[str, Any]) -> list[dict[str, Any]]:
+    found = (raw_payload.get("ld") or {}).get("RuleSet") if isinstance(raw_payload.get("ld"), dict) else None
+    return [r["entContent"] for r in found or [] if isinstance(r, dict) and isinstance(r.get("entContent"), dict)]
+
+
+def published_rules(raw_payload: dict[str, Any]) -> list[list]:
+    """The panel's own table of combinations as the registry publishes it: [[class, [[side, strength, at least], ...]], ...].
+
+    Panels differ from the table of 2015: for most one strong benign criterion is already likely benign, for some one very strong
+    with one supporting is not likely pathogenic. Empty when the panel gives no complete table; then the table of 2015 applies.
+    """
+    rules: list[list] = []
+    for rule_set in _rule_sets(raw_payload):
+        for rule in (rule_set.get("rules") or {}).get("mainRules") or []:
+            name = _CLASSES.get(str(rule.get("inference")))
+            needs = []
+            for condition in rule.get("conditions") or []:
+                side, _, strength = str(condition.get("partitionPath")).partition(".")
+                number = str(condition.get("condition") or "").lstrip("=>").strip()
+                if side not in _SIDES or not number.isdigit():
+                    needs = []
+                    break
+                needs.append([_SIDES[side], strength.upper().replace(" ", "_"), int(number)])
+            if name and needs and [name, needs] not in rules:
+                rules.append([name, needs])
+    return rules if {"PATHOGENIC", "LIKELY_PATHOGENIC", "LIKELY_BENIGN"} <= {r[0] for r in rules} else []
+
+
+_EXAMPLES = {"PATHOGENIC": ("PVS1", "PS1", "PS2", "PS3", "PM1", "PM2", "PM3", "PM5", "PP1", "PP2", "PP3", "PP4"),
+             "BENIGN": ("BS1", "BS2", "BS3", "BS4", "BP1", "BP2", "BP3", "BP4", "BP5", "BP7")}
+
+
+def added_rules(raw_payload: dict[str, Any]) -> list[list]:
+    """The published combinations whose class the table of 2015 does not reach: for most panels one or two."""
+    from backend.app.acmg.engine import ACMGEngine, CriterionAssessment
+
+    order = {"PATHOGENIC": 2, "LIKELY_PATHOGENIC": 1, "VUS": 0, "LIKELY_BENIGN": 1, "BENIGN": 2}
+    added = []
+    for name, needs in published_rules(raw_payload):
+        codes = {side: iter(names) for side, names in _EXAMPLES.items()}
+        try:
+            evidence = [CriterionAssessment(next(codes[side]), strength, side) for side, strength, number in needs for _ in range(number)]
+            reached = ACMGEngine().classify(evidence).classification if evidence else "VUS"
+        except (ValueError, StopIteration):      # BA1, or a strength that the table of 2015 does not name
+            continue
+        if order[reached] < order[name]:
+            added.append([name, needs])
+    return added
+
+
 def detect_combination_method(specification: Any) -> CombinationMethodDecision:
     """Detect the governing combination method from a stored CSpec snapshot.
 
@@ -36,6 +93,19 @@ def detect_combination_method(specification: Any) -> CombinationMethodDecision:
     """
     criteria = getattr(specification, "criteria", None) or {}
     raw_payload = getattr(specification, "raw_payload", None) or {}
+
+    for rule_set in _rule_sets(raw_payload):
+        comment = str(rule_set.get("generalComments") or "").casefold()
+        if _contains_any(comment, _REPLACED) and _contains_any(comment, _OWN_SCORE):
+            return CombinationMethodDecision(
+                POINT_BASED, False,
+                "The expert panel tells to disregard the combining rules of the registry and to use its own points.",
+                {"detection_basis": "PANEL_COMMENT"})
+        if _IN_A_DOCUMENT in comment:
+            return CombinationMethodDecision(
+                MODIFIED_ACMG, False,
+                "The expert panel publishes its combining rules in a separate document, which SIRALOOM cannot read.",
+                {"detection_basis": "PANEL_COMMENT"})
 
     explicit = _collect_explicit_values(criteria, raw_payload)
     combined_text = " ".join(explicit).casefold()
@@ -144,7 +214,7 @@ def detect_combination_method(specification: Any) -> CombinationMethodDecision:
         STANDARD_ACMG,
         True,
         "No explicit alternative combination method was detected; the specification may use the baseline ACMG/AMP combining framework.",
-        {"detection_basis": "DEFAULT_BASELINE_ACMG_AMP"},
+        {"detection_basis": "DEFAULT_BASELINE_ACMG_AMP", **({"combining_rules": rules} if (rules := added_rules(raw_payload)) else {})},
     )
 
 

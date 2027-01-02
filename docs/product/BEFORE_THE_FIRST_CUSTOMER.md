@@ -17,7 +17,7 @@ approved or changed, with name, date and signature.
 | Triage, dominant and X-linked | up to 0.01 % | SIRALOOM's choice | |
 | Triage, recessive or any | up to 1 % | SIRALOOM's choice | |
 | Variant near a splice site | shown as Tier 2 (Tier 3 outside the panel) | SIRALOOM's addition to the published tiers | |
-| Order of the most-likely-diagnosis list | points for class, tier, phenotype, inheritance, family | SIRALOOM's choice | |
+| Order of the list "Genes to look at first" | Exomiser's own rank; without Exomiser the Genomics England tiers | Exomiser; Genomics England | |
 | Expert-panel cut-off pack | drafted from the panels' text, inactive until the director approves it | ClinGen expert panels | |
 
 "SIRALOOM's choice" values change what is shown first. None of them gives a variant its class.

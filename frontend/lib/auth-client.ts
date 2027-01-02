@@ -11,6 +11,7 @@
  *
  * Pages only use `getAccessToken`, `subscribeSession` and `signOutSession`.
  */
+import { refusalText } from "./server-text";
 import { apiBase } from "./api-base";
 
 export type IdentityProvider = "local" | "oidc" | "firebase";
@@ -238,8 +239,8 @@ async function postJson(path: string, body: unknown, token?: string) {
     body: JSON.stringify(body),
   });
   const payload = await response.json().catch(() => null);
-  if (!response.ok && response.headers.get("X-Siraloom-Session-State") === "SECOND_FACTOR") throw new SecondStepNeeded(payload?.detail);
-  if (!response.ok) throw new Error(payload?.detail || `HTTP ${response.status}`);
+  if (!response.ok && response.headers.get("X-Siraloom-Session-State") === "SECOND_FACTOR") throw new SecondStepNeeded(refusalText(payload, response.status));
+  if (!response.ok) throw new Error(refusalText(payload, response.status));
   return payload;
 }
 
@@ -257,7 +258,7 @@ export async function localBootstrap(input: { organization_name: string; email: 
   return result;
 }
 
-export async function localAcceptInvitation(input: { token: string; email: string; password: string; display_name?: string; accepted_terms?: string }) {
+export async function localAcceptInvitation(input: { token: string; email: string; password: string; display_name?: string; code?: string; accepted_terms?: string }) {
   const result = await postJson("/auth/local/invitations/accept", input);
   storeSession(result.access_token, result.expires_in, "local");
   return result;

@@ -14,6 +14,7 @@ from backend.app.domain.phenotype_evidence import phenotype_evidence_display_pay
 from backend.app.domain.report_integrity import (
     has_valid_draft_artifact,
     has_valid_signed_artifact,
+    report_content_sha256,
 )
 from backend.app.domain.storage_profiles import StorageProfileError, artifact_store_for_organization
 from backend.app.infrastructure.audit.service import AuditService
@@ -556,6 +557,7 @@ def _persist_pdf_artifact(
                 "report_id": str(report.id),
                 "report_version": report.report_version,
                 "signed": True,
+                "report_content_sha256": report_content_sha256(content),
             },
             validation_status="VALID",
             artifact_id=signed_artifact_id,

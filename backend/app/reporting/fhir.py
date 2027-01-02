@@ -14,6 +14,8 @@ import hashlib
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
+from backend.app.integration.hl7v2 import LOINC_CLASS, LOINC_ZYGOSITY
+
 LOINC = "http://loinc.org"
 SIRALOOM = "https://siraloom.example/fhir"
 
@@ -30,9 +32,17 @@ def _text(value: Any) -> dict[str, Any]:
     return {"valueCodeableConcept": {"text": str(value)}}
 
 
+def _coded(value: Any, answers: dict[str, tuple[str, str]]) -> dict[str, Any]:
+    """The LOINC answer when there is one, and always the word."""
+    code = answers.get(str(value))
+    return {"valueCodeableConcept": {"coding": [{"system": LOINC, "code": code[0], "display": code[1]}], "text": code[1]}} if code else _text(value)
+
+
 def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | None = None, order: dict[str, Any] | None = None) -> dict[str, Any]:
     if str(report.status) != "FINAL":
         raise ValueError("Only signed-out (FINAL) reports are exported to FHIR")
+    from backend.app.reporting.service import reported_secondary, result_summary
+
     rid = str(report.id)
     patient_id = str(uuid5(NAMESPACE_URL, f"{SIRALOOM}/patient/{content.get('case_id')}"))
     patient = content.get("patient") or {}
@@ -67,7 +77,7 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
             components.append(_component("48005-3", "Amino acid change (pHGVS)", _text(protein)))
         zygosity = genotype.get("zygosity") or finding.get("zygosity")
         if zygosity:
-            components.append(_component("53034-5", "Allelic state", _text(str(zygosity).lower())))
+            components.append(_component("53034-5", "Allelic state", _coded(zygosity, LOINC_ZYGOSITY)))
         genomic = finding.get("genomic") or {}
         components.append(_component("81252-9", "Discrete genetic variant", _text(
             f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
@@ -83,12 +93,23 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
             "code": _loinc("69548-6", "Genetic variant assessment"),
             "subject": {"reference": f"Patient/{patient_id}"},
             "valueCodeableConcept": {"text": "Present"},
-            "interpretation": [{"text": str(finding.get("classification"))}],
+            "interpretation": [{"text": LOINC_CLASS.get(str(finding.get("classification")), ("", str(finding.get("classification"))))[1]}],
             "component": components + [_component("53037-8", "Genetic variation clinical significance",
-                                                   _text(finding.get("classification")))],
+                                                   _coded(finding.get("classification"), LOINC_CLASS))],
             "note": ([{"text": (finding.get("interpretation") or {}).get("text")}]
                      if (finding.get("interpretation") or {}).get("text") else []),
         })
+        observation_refs.append({"reference": f"Observation/{oid}"})
+    for row in reported_secondary(content):
+        oid = str(uuid5(NAMESPACE_URL, f"{SIRALOOM}/report/{rid}/variant/{row['variant_id']}"))
+        entries.append({
+            "resourceType": "Observation", "id": oid, "status": status,
+            "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
+            "code": _loinc("69548-6", "Genetic variant assessment"), "subject": {"reference": f"Patient/{patient_id}"},
+            "valueCodeableConcept": {"text": "Present"}, "note": [{"text": "Secondary finding"}],
+            "component": [*([_component("48018-6", "Gene studied [ID]", _text(row["gene"]))] if row.get("gene") else []),
+                          *([_component("48004-6", "DNA change (c.HGVS)", _text(row["name"]))] if row.get("name") else []),
+                          _component("53037-8", "Genetic variation clinical significance", _coded(row.get("classification"), LOINC_CLASS))]})
         observation_refs.append({"reference": f"Observation/{oid}"})
     final = content.get("final_result") or {}
     diagnostic = {
@@ -97,8 +118,7 @@ def report_bundle(report: Any, content: dict[str, Any], *, pdf_bytes: bytes | No
         "subject": {"reference": f"Patient/{patient_id}"},
         "issued": final.get("signed_out_at"),
         "result": observation_refs,
-        "conclusion": ("No reportable variant." if not observation_refs
-                       else f"{len(observation_refs)} reportable variant(s)."),
+        "conclusion": result_summary(content),
         "identifier": [{"system": f"{SIRALOOM}/report", "value": f"{rid}/v{report.report_version}"},
                        # the same on a corrected report, so that it replaces the first one
                        {"type": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v2-0203", "code": "FILL"}]},

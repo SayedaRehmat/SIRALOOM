@@ -5,12 +5,12 @@ import { SiteShell } from "../../../components/site-shell";
 import { useLanguage } from "../../../lib/i18n";
 
 const results = [
-  ["5 of 6", "cases with the causal gene ranked first, and second in the sixth", "حالات كان الجين الصحيح فيها في المرتبة الأولى، وفي حالة واحدة في الثانية"],
+  ["117 of 117", "disease-causing variants found in 100 published patients", "متغيرًا مسببًا للمرض عُثر عليها لدى 100 مريض منشور"],
   ["0 lost", "of 11.8 million variants in two whole-genome files", "من 11.8 مليون متغير في ملفي جينوم كامل"],
   ["18 minutes", "to an exome ready for review, with six cases running at once", "حتى يصبح الإكسوم جاهزًا للمراجعة، مع تشغيل ست حالات معًا"],
   ["2.5 hours", "to a whole genome ready for review, on one server with 16 processors", "حتى يصبح الجينوم الكامل جاهزًا للمراجعة، وحده على خادم واحد به 16 معالجًا"],
 ];
-const arabicValue: Record<string, string> = { "5 of 6": "5 من 6", "0 lost": "لم يُفقد أي متغير", "18 minutes": "18 دقيقة", "2.5 hours": "ساعتان ونصف" };
+const arabicValue: Record<string, string> = { "117 of 117": "117 من 117", "0 lost": "لم يُفقد أي متغير", "18 minutes": "18 دقيقة", "2.5 hours": "ساعتان ونصف" };
 const files = [
   ["/media/siraloom-results.pdf", "All results (PDF)", "كل النتائج (PDF، بالإنجليزية)"],
   ["/media/siraloom-report-family-genome.pdf", "Signed report of the family genome (PDF)", "التقرير الموقّع لجينوم العائلة (PDF، بالإنجليزية)"],

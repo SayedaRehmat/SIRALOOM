@@ -2,7 +2,7 @@ import hashlib
 import json
 import math
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -46,6 +46,16 @@ _LATERALITY = {"LEFT", "RIGHT", "BILATERAL", "UNILATERAL", "MIDLINE", "NOT_APPLI
 _TEMPORAL_PATTERNS = {"CONTINUOUS", "EPISODIC", "RECURRENT", "PROGRESSIVE", "REGRESSIVE", "STATIC", "UNKNOWN"}
 
 
+def _number(value: Any) -> float:
+    """A list or an empty value is a wrong entry like any other, not a fault of the program."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ValueError("A number is expected")
+    return float(value)
+
+
+LONGEST_LIFE = {"YEARS": 130, "MONTHS": 130 * 12, "WEEKS": 130 * 53, "DAYS": 130 * 366}
+
+
 def _validate_clinical_attributes(value: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError("clinical_attributes must be an object")
@@ -67,14 +77,16 @@ def _validate_clinical_attributes(value: dict[str, Any]) -> dict[str, Any]:
             lower, upper = onset_age.get("lower_value"), onset_age.get("upper_value")
             if (
                 lower is None or upper is None
-                or not math.isfinite(float(lower)) or not math.isfinite(float(upper))
-                or float(lower) < 0 or float(upper) < float(lower)
+                or not math.isfinite(_number(lower)) or not math.isfinite(_number(upper))
+                or _number(lower) < 0 or _number(upper) < _number(lower)
             ):
                 raise ValueError("RANGE onset_age requires finite, non-negative ordered lower_value and upper_value")
         else:
             age = onset_age.get("value")
-            if age is None or not math.isfinite(float(age)) or float(age) < 0:
+            if age is None or not math.isfinite(_number(age)) or _number(age) < 0:
                 raise ValueError("onset_age requires a finite, non-negative value")
+        if _number(onset_age["upper_value"] if comparator == "RANGE" else onset_age["value"]) > LONGEST_LIFE[unit]:
+            raise ValueError("onset_age is longer than a human life")
         normalized["onset_age"] = {**onset_age, "unit": unit, "comparator": comparator}
     for time_key in ("onset_age_iso8601", "resolution_age_iso8601"):
         duration = normalized.get(time_key)
@@ -117,7 +129,7 @@ def _validate_clinical_attributes(value: dict[str, Any]) -> dict[str, Any]:
         count = frequency.get("count")
         if isinstance(count, bool) or not isinstance(count, int) or count < 1:
             raise ValueError("episode_frequency count must be a positive integer")
-        period_value = float(frequency.get("period_value", 0))
+        period_value = _number(frequency.get("period_value", 0))
         if not math.isfinite(period_value) or period_value <= 0:
             raise ValueError("episode_frequency requires a finite, positive period_value")
         if str(frequency.get("period_unit") or "").upper() not in {"HOURS", "DAYS", "WEEKS", "MONTHS", "YEARS"}:
@@ -161,6 +173,8 @@ class PhenotypeInput(BaseModel):
         if self.present is not None and self.present != (self.phenotype_status == "PRESENT"):
             raise ValueError("phenotype_status conflicts with legacy present flag")
         self.clinical_attributes = _validate_clinical_attributes(self.clinical_attributes)
+        if self.observed_at is not None and self.observed_at.date() > date.today() + timedelta(days=1):
+            raise ValueError("observed_at lies in the future")
         return self
 
 
@@ -279,10 +293,13 @@ def _refuse_wrong_finding(db: Session, case_id: UUID, body: PhenotypeInput, cano
     opposite = negative if body.phenotype_status == "PRESENT" else {"PRESENT"} if body.phenotype_status in negative else set()
     if not opposite:
         return
+    # The patient stands in the family tree too: a finding entered there is about the same person.
+    patient = {None, *db.scalars(select(PedigreeMember.id).where(PedigreeMember.case_id == case_id, PedigreeMember.is_proband.is_(True))).all()}
     for row in db.scalars(select(PhenotypeObservation).where(
         PhenotypeObservation.case_id == case_id, PhenotypeObservation.analysis_id.is_(None),
         PhenotypeObservation.phenotype_status.in_(opposite))).all():
-        if row.subject_member_id != body.subject_member_id or (row.canonical_hpo_id or row.hpo_id) != (canonical or body.hpo_id):
+        same = row.subject_member_id == body.subject_member_id or {row.subject_member_id, body.subject_member_id} <= patient
+        if not same or (row.canonical_hpo_id or row.hpo_id) != (canonical or body.hpo_id):
             continue
         if row.observed_at and body.observed_at and row.observed_at.date() != body.observed_at.date():
             continue   # seen at one visit and not at another: both are true

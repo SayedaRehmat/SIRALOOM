@@ -8,16 +8,19 @@ from typing import Any
 
 
 def draft_facts(*, shown: dict[str, Any], call: dict | None, population, scores: dict[str, Any], clinvar: dict | None, relations: dict[str, str | None],
-                trio_status: str | None, evidence, criteria: list[dict], result: str | None, findings: list[tuple[str, tuple[str, ...], int]]) -> dict[str, Any]:
+                trio_status: str | None, evidence, criteria: list[dict], result: str | None, findings: list[tuple[str, tuple[str, ...], int]],
+                reads: dict[str, dict] | None = None, limits=None) -> dict[str, Any]:
     """``shown``: display fields; ``relations``: genotype of MOTHER and FATHER; ``criteria``: those that count now."""
-    from backend.app.application.triage import parental_origin
+    from backend.app.application.triage import origin_with_reads
     from backend.app.domain.consequence_severity import SEVERITY_ORDER
+    from backend.app.domain.read_support import ReadLimits
     from backend.app.domain.release_changes import ESTABLISHED, frequency
 
     terms = {t.strip() for t in str(shown.get("consequence") or "").replace("&", ",").split(",") if t.strip()}
     main = [p for p in population if p.population_level != "SECONDARY"]
     value = frequency(main)
-    origin = parental_origin(relations.get("MOTHER"), relations.get("FATHER")) if relations else None
+    origin = origin_with_reads(relations.get("MOTHER"), relations.get("FATHER"), (reads or {}).get("MOTHER"), (reads or {}).get("FATHER"),
+                               limits or ReadLimits()) if relations else None
     diseases = {}
     for e in evidence:
         payload = e.payload if isinstance(e.payload, dict) else {}

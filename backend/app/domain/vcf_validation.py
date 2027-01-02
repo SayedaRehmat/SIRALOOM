@@ -461,17 +461,31 @@ def declared_vcf_contig_lengths(path: str | Path) -> dict[str, int]:
     return lengths
 
 
-def _validate_info(value: str, line_no: int, fileformat: str | None = None) -> None:
+def _validate_info(value: str, line_no: int, fileformat: str | None = None, tolerated: dict | None = None) -> None:
+    """Only a fault in an entry that SIRALOOM reads sets the record aside.
+
+    Annotated files often break the letter of the standard in texts that nobody here reads: "p.Leu12=" or "100%" in a VEP or SnpEff
+    entry, a ";" at the end, an ANNOVAR key such as 1000g2015. bcftools reads all of them. The patient's variant was set aside for it,
+    and a file with more than a few such records was refused. They are counted and shown instead.
+    """
     if value == ".":
         return
     if not value:
         raise StrictVCFValidationError(f"INFO is empty at line {line_no}", code="VCF_INFO_INVALID")
+
+    def fault(key: str, message: str) -> None:
+        if tolerated is None or ("INFO", key) in CONSUMED_FIELDS:
+            raise StrictVCFValidationError(message, code="VCF_INFO_INVALID")
+        entry = tolerated.setdefault(f"INFO/{key[:60] or '(empty)'}", {"code": "VCF_INFO_INVALID", "count": 0, "first": message[:300]})
+        entry["count"] += 1
+
     seen: set[str] = set()
     for item in value.split(";"):
         if not item:
-            raise StrictVCFValidationError(f"Empty INFO entry at line {line_no}", code="VCF_INFO_INVALID")
-        if "=" in item:
-            key, val = item.split("=", 1)
+            fault("", f"Empty INFO entry at line {line_no}")
+            continue
+        key, separator, val = item.partition("=")
+        if separator:
             if (
                 not INFO_KEY_RE.fullmatch(key)
                 or val == ""
@@ -482,13 +496,11 @@ def _validate_info(value: str, line_no: int, fileformat: str | None = None) -> N
                     and "" in val.split(",")
                 )
             ):
-                raise StrictVCFValidationError(f"Malformed INFO entry at line {line_no}: {item!r}", code="VCF_INFO_INVALID")
+                fault(key, f"Malformed INFO entry at line {line_no}: {item!r}")
         elif not INFO_KEY_RE.fullmatch(item):
-            raise StrictVCFValidationError(f"Malformed INFO flag at line {line_no}: {item!r}", code="VCF_INFO_INVALID")
-        else:
-            key = item
+            fault(key, f"Malformed INFO flag at line {line_no}: {item!r}")
         if key in seen:
-            raise StrictVCFValidationError(f"Duplicate INFO key {key!r} at line {line_no}", code="VCF_INFO_INVALID")
+            fault(key, f"Duplicate INFO key {key!r} at line {line_no}")
         seen.add(key)
 
 
@@ -1444,6 +1456,7 @@ def _validate_record(
     reference_contigs: set[str] | None,
     fileformat: str | None = None,
     format_definitions: dict[str, dict[str, str]] | None = None,
+    tolerated: dict | None = None,
 ) -> tuple[str, int, list[str]]:
     if len(fields) < 8:
         raise StrictVCFValidationError(f"Expected at least 8 VCF columns at line {line_no}", code="VCF_RECORD_INVALID")
@@ -1563,7 +1576,7 @@ def _validate_record(
                 code="VCF_FILTER_INVALID",
             )
 
-    _validate_info(info, line_no, fileformat)
+    _validate_info(info, line_no, fileformat, tolerated)
     info_values = _info_values(info)
     for alt_index, alternate in enumerate(alts):
         _validate_structural_alt(
@@ -1986,7 +1999,7 @@ def validate_vcf_strict(
                         ):
                             base_modification_format_fields.add(format_key)
                 _chrom, _pos, alts = _validate_record(
-                    fields, line_no, reference_contigs, fileformat, format_definitions,
+                    fields, line_no, reference_contigs, fileformat, format_definitions, tolerated_field_issues,
                 )
                 if fileformat == "VCFv4.5" and _pos > 0:
                     _validate_vcf45_reference_block_coverage(
@@ -2044,11 +2057,12 @@ def validate_vcf_strict(
                         )
                     duplicate_ids = record_ids_seen.intersection(record_ids)
                     if duplicate_ids:
-                        duplicate_id = sorted(duplicate_ids)[0]
-                        raise StrictVCFValidationError(
-                            f"Record ID {duplicate_id!r} was already used before line {line_no}",
-                            code="VCF_ID_DUPLICATE",
-                        )
+                        # The same rs number in two records is usual once a laboratory has split the sites with several alleles.
+                        # IDs are read only to find the mate of a breakend (checked there).
+                        entry = tolerated_field_issues.setdefault("ID", {
+                            "code": "VCF_ID_DUPLICATE", "count": 0,
+                            "first": f"Record ID {sorted(duplicate_ids)[0]!r} was already used before line {line_no}"})
+                        entry["count"] += 1
                     record_ids_seen.update(record_ids)
                 info_values = _info_values(fields[7])
                 for key, value in info_values.items():

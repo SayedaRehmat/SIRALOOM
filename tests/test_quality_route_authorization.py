@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from backend.app.infrastructure.db.models import Artifact, TechnicalQCObservation
 from backend.app.auth.principal import Principal
 
+pytestmark = pytest.mark.usefixtures("no_signed_report")
+
 
 @pytest.mark.parametrize(
     ("endpoint", "args"),

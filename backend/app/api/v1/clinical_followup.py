@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from backend.app.review.signed import refuse_after_signature
 from backend.app.auth.authorization import (
     CASE_WRITE_ROLES,
     REPORT_FINALIZE_ROLES,
@@ -190,6 +191,7 @@ def record_confirmation(analysis_id: UUID, variant_id: UUID, body: ConfirmationI
     analysis=get_accessible_analysis(analysis_id,db,principal, permission); _variant_access(analysis,variant_id,db); require_role(principal,allowed_roles)
     _validate_confirmation_decision(body)
     analysis = _lock_analysis_for_governance_version(db, analysis_id, principal, permission)
+    refuse_after_signature(db, analysis.id, for_a_revised_report=True)
     previous=db.scalar(select(ConfirmationRecord).where(ConfirmationRecord.analysis_id==analysis_id,ConfirmationRecord.variant_id==variant_id).order_by(ConfirmationRecord.version.desc()))
     decision_reviewed = body.status in {"COMPLETED", "WAIVED", "NOT_REQUIRED"}
     row=ConfirmationRecord(id=uuid4(),analysis_id=analysis_id,variant_id=variant_id,version=(previous.version+1 if previous else 1),supersedes_record_id=previous.id if previous else None,required=body.required,method=body.method,status=body.status,result=body.result,laboratory=body.laboratory,accession=body.accession,performed_at=body.performed_at,reviewed_by=principal.user_id if decision_reviewed else None,reviewed_at=datetime.now(timezone.utc) if decision_reviewed else None,notes=body.notes,metadata_json=body.metadata)
@@ -245,6 +247,7 @@ def update_followup(follow_up_id: UUID, body: FollowUpInput, db=Depends(get_db),
 def record_secondary_finding(analysis_id: UUID, variant_id: UUID, body: SecondaryFindingInput, db=Depends(get_db), principal: Principal=Depends(get_current_principal)):
     analysis=get_accessible_analysis(analysis_id,db,principal, "review"); _variant_access(analysis,variant_id,db); require_role(principal,REPORT_FINALIZE_ROLES)
     analysis = _lock_analysis_for_governance_version(db, analysis_id, principal, "review")
+    refuse_after_signature(db, analysis.id, for_a_revised_report=True)
     allowed_consent={"ACCEPTED","DECLINED","NOT_DOCUMENTED","NOT_APPLICABLE"}; allowed_disp={"REPORT","DO_NOT_REPORT","REVIEW"}; allowed_status={"DRAFT","FINAL"}
     if body.consent_status not in allowed_consent or body.disposition not in allowed_disp or body.status not in allowed_status: raise HTTPException(400,"Invalid secondary-finding governance value")
     if body.status=="FINAL" and body.disposition=="REPORT" and body.consent_status!="ACCEPTED": raise HTTPException(409,"A secondary finding cannot be finalized for reporting without documented accepted consent")

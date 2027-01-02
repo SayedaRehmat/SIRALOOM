@@ -175,7 +175,7 @@ export default function OperationsPage() {
     setBusy(true); setMessage("");
     try {
       await apiFetch(`/reanalysis/candidates/${encodeURIComponent(candidate.candidate_id)}/execute`, { method: "POST" });
-      setMessage(copy.queued); await load();
+      await load(); setMessage(copy.queued);
     } catch (error) { setMessage(error instanceof Error ? error.message : copy.failed); }
     finally { setBusy(false); }
   }
@@ -204,8 +204,8 @@ export default function OperationsPage() {
       });
       setStorageProfileName("");
       setStorageTargetId("");
-      setMessage(copy.registerStorage);
-      await load();
+      await load();   // clears the message line
+      setMessage(`${copy.registerStorage}: ${pretty("SUCCEEDED")}`);
     } catch (error) { setMessage(error instanceof Error ? error.message : copy.failed); }
     finally { setBusy(false); }
   }

@@ -4,6 +4,8 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 
+pytestmark = pytest.mark.usefixtures("no_signed_report")
+
 
 class _Rows:
     def __init__(self, rows):

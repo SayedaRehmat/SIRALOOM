@@ -20,6 +20,8 @@ from backend.app.domain.vcf_validation import (
     StrictVCFValidationError,
     _base_modification_field_kind,
     _parse_field_definition,
+    _reserved_base_modification_format_definition,
+    _reserved_vcf45_info_definition,
     compute_vcf45_record_span,
     declared_vcf_contig_lengths,
 )
@@ -1859,7 +1861,7 @@ def normalize_vcf_with_bcftools(
         header_injection = None
         if not has_existing_source_mapping:
             provenance_input = work / "provenance-input.vcf"
-            header_injection = _write_original_record_info_header(prepared_path, provenance_input)
+            header_injection = _write_original_record_info_header(prepared_path, provenance_input, _missing_header_lines(view_stderr))
 
         normalize_command = [
             bcftools_executable, "norm", "--no-version", "-f", str(reference_fasta), "-c", "e",
@@ -2118,7 +2120,35 @@ def _has_allele_to_drop(path: Path) -> bool:
     return False
 
 
-def _write_original_record_info_header(source: Path, destination: Path) -> str:
+_UNDECLARED = re.compile(r"\b(INFO|FORMAT|FILTER|[Cc]ontig) '([^'\s]+)' .*?is not defined in the header")
+_USUAL_FORMAT = {"GT": ("1", "String"), "AD": ("R", "Integer"), "DP": ("1", "Integer"), "GQ": ("1", "Integer"), "PL": ("G", "Integer"),
+                 "GL": ("G", "Float"), "PS": ("1", "Integer"), "FT": ("1", "String"), "VAF": ("A", "Float"), "AF": ("A", "Float")}
+
+
+def _missing_header_lines(complaints: str) -> str:
+    """Header lines for the tags that the file uses without declaring them, which the VCF standard allows.
+
+    bcftools 1.25 names each of them once while it reads the file; its next command could not write them
+    ("INFO tag id is too large"), and the whole analysis failed.
+    """
+    lines: dict[tuple[str, str], str] = {}
+    for kind, name in _UNDECLARED.findall(complaints):
+        if kind == "FILTER":
+            line = f'##FILTER=<ID={name},Description="Not described in the delivered file">'
+        elif kind in {"Contig", "contig"}:
+            line = f"##contig=<ID={name}>"
+        else:
+            # The names that the standard itself defines keep their meaning (DP is a number, END a place).
+            known = _reserved_vcf45_info_definition(name) if kind == "INFO" else _reserved_base_modification_format_definition(name)
+            number, value_type = _USUAL_FORMAT.get(name, (".", "String")) if kind == "FORMAT" else (".", "String")
+            if known:
+                number, value_type = known["Number"], known["Type"]
+            line = f'##{kind}=<ID={name},Number={number},Type={value_type},Description="Not described in the delivered file">'
+        lines.setdefault((kind.lower(), name), line + "\n")
+    return "".join(lines.values())
+
+
+def _write_original_record_info_header(source: Path, destination: Path, missing_lines: str = "") -> str:
     """Attach immutable source-GT provenance before BCFtools splits ALT alleles.
 
     BCFtools rewrites GT when a multiallelic record is split. The selected ALT
@@ -2145,6 +2175,7 @@ def _write_original_record_info_header(source: Path, destination: Path) -> str:
     ) as output_handle:
         for line in input_handle:
             if line.startswith("#CHROM"):
+                output_handle.write(missing_lines)
                 output_handle.write(info_header_line)
                 output_handle.write(source_gt_header_line)
                 output_handle.write(source_alt_count_header_line)

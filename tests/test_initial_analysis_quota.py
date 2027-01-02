@@ -15,6 +15,7 @@ from backend.app.infrastructure.db.models import (
     Case,
     Organization,
     OrganizationEntitlement,
+    PedigreeMember,
     Specimen,
     User,
 )
@@ -29,6 +30,7 @@ def _database():
             User.__table__,
             Case.__table__,
             Specimen.__table__,
+            PedigreeMember.__table__,
             Artifact.__table__,
             OrganizationEntitlement.__table__,
             Analysis.__table__,

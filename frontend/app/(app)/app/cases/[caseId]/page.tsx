@@ -11,6 +11,7 @@ import { API_BASE } from "../../../../../lib/api-base";
 import { useLanguage } from "../../../../../lib/i18n";
 import { canManageCaseAccessRole } from "../../../../../lib/case-access.mjs";
 import { uiLocale } from "../../../../../lib/locale";
+import { analysisOfCase, rememberCase } from "../../../../../lib/workspace-context.mjs";
 
 
 const LARGE_DOWNLOAD_BYTES = 512 * 1024 * 1024;
@@ -82,8 +83,8 @@ export default function CaseDossierPage() {
       ]);
       const analysisRows: Analysis[] = Array.isArray(caseData.analyses) ? caseData.analyses : [];
       // Keep the analysis chosen in the header: replacing it by the latest one showed another analysis than the header named.
-      const chosen = window.localStorage.getItem("siraloom.analysis_id") ?? "";
-      if (analysisRows[0]?.analysis_id && !analysisRows.some((row) => row.analysis_id === chosen)) window.localStorage.setItem("siraloom.analysis_id", analysisRows[0].analysis_id);
+      rememberCase(window.localStorage, caseData.case_id, caseData.case_identifier);
+      analysisOfCase(window.localStorage, caseData);
       const reportGroups = await Promise.all(analysisRows.map(async (analysis) => {
         try {
           const result = await apiFetch(`/analyses/${analysis.analysis_id}/reports`);
@@ -96,12 +97,10 @@ export default function CaseDossierPage() {
         }
       }));
       setRecord(caseData);
-      if (caseData?.case_id) { window.localStorage.setItem("siraloom.case_id", caseData.case_id); window.localStorage.setItem("siraloom.case_identifier", caseData.case_identifier ?? ""); window.dispatchEvent(new Event("siraloom-case")); }
+      window.dispatchEvent(new Event("siraloom-case"));
       setArtifacts(Array.isArray(fileRows) ? fileRows : []);
       setReports(reportGroups.flatMap(group => group.items));
       setReportError(reportGroups.find(group => group.error)?.error ?? "");
-      window.localStorage.setItem("siraloom.case_id", caseData.case_id);
-      window.localStorage.setItem("siraloom.case_identifier", caseData.case_identifier);
     } catch (e) {
       if (!unseen) setError(e instanceof Error ? e.message : t("cases.actionFailed"));
     } finally {
@@ -158,9 +157,7 @@ export default function CaseDossierPage() {
 
   const selectAnalysis = (analysis: Analysis) => {
     if (!record) return;
-    window.localStorage.setItem("siraloom.case_id", record.case_id);
-    window.localStorage.setItem("siraloom.case_identifier", record.case_identifier);
-    window.localStorage.setItem("siraloom.analysis_id", analysis.analysis_id);
+    rememberCase(window.localStorage, record.case_id, record.case_identifier, analysis.analysis_id);
   };
 
   const downloadArtifact = async (artifact: Artifact) => {
@@ -304,7 +301,7 @@ export default function CaseDossierPage() {
             return <article key={report.report_id}>
               <div>
                 <strong>{pretty(report.report_type ?? "CLINICAL_INTERPRETATION")} · v{report.version}</strong>
-                <small>{pretty(report.status)} · {report.language === "ar" ? "العربية" : "English"} · <bdi>{formatDate(report.created_at)}</bdi></small>
+                <small>{pretty(report.status)} · {report.language === "bilingual" ? t("language.bilingual") : report.language === "ar" ? "العربية" : "English"} · <bdi>{formatDate(report.created_at)}</bdi></small>
                 {report.signed_sha256 && <details><summary>{t("common.fingerprint")}</summary><code>{report.signed_sha256}</code></details>}
               </div>
               <div className="case-dossier-actions">

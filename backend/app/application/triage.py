@@ -86,17 +86,19 @@ def near_splice_site(consequence: object) -> bool:
     return bool(terms & NEAR_SPLICE_TERMS) and not any(term.startswith("non_coding_transcript") for term in terms)
 
 
+TWO_CHANGES = "MULTIPLE_ALTERNATE_ALLELES"     # GT 1/2: one copy with this change, the other copy with another one
+
+
 def _is_het(zygosity: str) -> bool:
-    return zygosity in {"HETEROZYGOUS", "HET"}
+    """One copy carries the change."""
+    return zygosity in {"HETEROZYGOUS", "HET", TWO_CHANGES}
 
 
 def _is_hom(zygosity: str) -> bool:
-    # Biallelic or single-copy alternate calls. HOMOZYGOUS_ALTERNATE and HAPLOID_ALTERNATE
-    # (e.g. a male's non-PAR chrX call from DRAGEN) are the values the VCF extractor emits
-    # (backend.app.domain.vcf._zygosity); MULTIPLE_ALTERNATE_ALLELES (GT 1/2) carries a
-    # different alternate allele on each chromosome.
+    # Every copy carries the change. HOMOZYGOUS_ALTERNATE and HAPLOID_ALTERNATE (e.g. a male's non-PAR chrX call
+    # from DRAGEN) are the values the VCF extractor emits (backend.app.domain.vcf._zygosity).
     return zygosity in {"HOMOZYGOUS", "HOMOZYGOUS_ALT", "HOM_ALT", "HEMIZYGOUS", "HOMOZYGOUS_ALTERNATE",
-                        "HAPLOID_ALTERNATE", "MULTIPLE_ALTERNATE_ALLELES"}
+                        "HAPLOID_ALTERNATE"}
 
 
 _ALT_RE = __import__("re").compile(r"[/|]")
@@ -139,12 +141,21 @@ def parental_origin(mother_genotype: str | None, father_genotype: str | None) ->
     return "UNKNOWN"
 
 
+def origin_with_reads(mother_genotype: str | None, father_genotype: str | None, mother_reads: dict | None, father_reads: dict | None,
+                      limits: ReadLimits = ReadLimits()) -> str:
+    """The same, but "new in the child" only when both parents were read well: three reads without the variant prove nothing."""
+    from backend.app.domain.read_support import reference_read_well
+
+    origin = parental_origin(mother_genotype, father_genotype)
+    if origin == "DE_NOVO_CANDIDATE" and not (reference_read_well(mother_genotype, mother_reads, limits)
+                                              and reference_read_well(father_genotype, father_reads, limits)):
+        return "NOT_SEEN_PARENT_UNCLEAR"
+    return origin
+
+
 def _origin_side(origin: str | None) -> str | None:
-    if origin in {"MATERNAL", "MATERNAL_ONE_PARENT_TESTED"}:
-        return "M"
-    if origin in {"PATERNAL", "PATERNAL_ONE_PARENT_TESTED"}:
-        return "P"
-    return None
+    """The parent an allele came from, only when both were tested: with one parent tested it can still come from the other one."""
+    return {"MATERNAL": "M", "PATERNAL": "P"}.get(str(origin))
 
 
 @dataclass
@@ -184,9 +195,12 @@ class TriagedVariant:
 
 
 def _frequency(populations: dict[str, object]) -> tuple[float | None, str | None]:
+    from backend.app.domain.population import may_filter
+
     for code, label in (("FAF95_MAX", "gnomAD FAF95 max"), ("GRPMAX", "gnomAD group max AF"), ("GLOBAL", "gnomAD global AF")):
         obs = populations.get(code)
-        if obs is not None and getattr(obs, "availability", "AVAILABLE") == "AVAILABLE" and obs.allele_frequency is not None:
+        if obs is not None and getattr(obs, "availability", "AVAILABLE") == "AVAILABLE" and obs.allele_frequency is not None \
+                and may_filter(code, getattr(obs, "allele_count", None), getattr(obs, "allele_number", None)):
             return float(obs.allele_frequency), label
     return None, None
 
@@ -343,12 +357,17 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
         fits = True
         if model == "AUTOSOMAL_DOMINANT":
             # Two different changes at one place (GT 1/2): the patient has one copy of each.
-            fits = (_is_het(c.zygosity) or c.zygosity in {"MULTIPLE_ALTERNATE_ALLELES", "PARTIAL_CALL"}) and chrom not in {"X", "Y"}
+            fits = (_is_het(c.zygosity) or c.zygosity == "PARTIAL_CALL") and chrom not in {"X", "Y"}
             if fits and c.row.get("parental_origin") == "DE_NOVO_CANDIDATE" and not parentage_doubtful:
                 c.reasons.append("Absent from both tested parents: de novo candidate (confirm parentage and the variant before PS2/PM6)")
         elif model == "AUTOSOMAL_RECESSIVE":
             fits = chrom not in {"X", "Y"} and (_is_hom(c.zygosity) or c.zygosity == "PARTIAL_CALL" or (_is_het(c.zygosity) and het_per_gene[gene] >= 2))
-            if fits and _is_het(c.zygosity):
+            other_change = c.zygosity == TWO_CHANGES and (
+                "The other copy has a different change at this place that is not in this list (common, or a kind that SIRALOOM does not interpret): check it")
+            if not fits and other_change and chrom not in {"X", "Y"}:
+                fits = True      # a large deletion on the other copy would make it both copies: only the reads can tell
+                c.reasons.append(other_change)
+            elif fits and _is_het(c.zygosity):
                 sides = sides_per_gene.get(gene, set())
                 side = _origin_side(c.row.get("parental_origin"))
                 if sides == {"M", "P"} and side and likely_sides.get(gene) != {"M", "P"}:
@@ -358,12 +377,19 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
                 elif sides == {"M", "P"} and side:
                     c.reasons.append(f"Compound heterozygote in trans in {gene}: maternal and paternal alleles confirmed from parental genotypes")
                     c.row = {**c.row, "compound_heterozygous_phase": "IN_TRANS"}
+                elif c.zygosity == TWO_CHANGES and any(
+                    o is not c and o.zygosity == TWO_CHANGES and str(o.row.get("gene") or "") == gene
+                    and (o.row.get("chromosome"), o.row.get("position")) == (c.row.get("chromosome"), c.row.get("position")) for o in candidates
+                ):
+                    c.reasons.append(f"Two different changes at the same place in {gene}: one on each copy")
                 elif side and len(sides) == 1 and het_per_gene[gene] >= 2 and all(
                     _origin_side(o.row.get("parental_origin")) for o in candidates
                     if str(o.row.get("gene") or "") == gene and _is_het(o.zygosity)
                 ):
                     # Every rare het allele in the gene came from the same parent: in cis, not a compound het.
-                    fits = False
+                    fits = bool(other_change)
+                    if other_change:
+                        c.reasons.append(other_change)
                 else:
                     c.reasons.append(f"Possible compound heterozygote: {het_per_gene[gene]} rare candidates in {gene} (phase not established)")
                     c.row = {**c.row, "compound_heterozygous_phase": "UNKNOWN"}
@@ -426,25 +452,18 @@ def triage_rows(rows: list[dict], populations: dict, sample_calls: dict, request
                  "exomiser_combined_score": score.get("combined_score") if score else None,
                  "exomiser_moi": score.get("mode_of_inheritance") if score else None}
     order = {"TIER_1": 0, "TIER_2": 1, "TIER_3": 2, "UNTIERED": 3}
-    # Within a tier: known disease variants, Exomiser's combined score (when run), family support, impact, rarity.
-    def family_support(c: TriagedVariant) -> int:
-        if c.row.get("family_fit") == "CONTRADICTS":
-            return -1
-        proven = not parentage_doubtful and (c.row.get("parental_origin") == "DE_NOVO_CANDIDATE"
-                                             or c.row.get("compound_heterozygous_phase") == "IN_TRANS")
-        return int(proven or c.row.get("family_fit") == "SUPPORTS")
-
+    # Within a tier Exomiser's rank decides. Without it: known disease variants, VEP's impact, rarity. No points of SIRALOOM's own.
     def is_known(c: TriagedVariant) -> bool:
         return is_known_pathogenic(c.row.get("clinvar_significance")) or str(c.row.get("classification") or "").upper() in KNOWN_PATHOGENIC
 
-    triaged.sort(key=lambda c: (order[c.tier], not is_known(c), -(c.row.get("exomiser_combined_score") or 0), -family_support(c), -IMPACT_ORDER[c.impact],
+    triaged.sort(key=lambda c: (order[c.tier], c.row.get("phenotype_rank") or float("inf"), not is_known(c), -IMPACT_ORDER[c.impact],
                                 c.frequency if c.frequency is not None else -1))
     return {
         "basis": {
             "impact": "Ensembl VEP IMPACT categories",
             "tiering": "Genomics England rare-disease tiering (Tier 1-3)",
             "frequency": "gnomAD FAF95 max → group max → global; threshold is laboratory policy",
-            "phenotype": "Exomiser combined score within tier (when a prioritization run exists)",
+            "phenotype": "Exomiser rank within tier (when a prioritization run exists)",
             "phase": "Parental origin from recorded mother/father genotypes (Mendelian transmission)",
         },
         "phenotype_prioritisation": phenotype_run,
@@ -523,6 +542,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     for obs in db.execute(select(
         PopulationObservation.variant_id, PopulationObservation.population_code,
         PopulationObservation.availability, PopulationObservation.allele_frequency,
+        PopulationObservation.allele_count, PopulationObservation.allele_number,
     ).where(PopulationObservation.analysis_id == analysis_id,
             *_only(PopulationObservation.variant_id, selection))).all():
         populations[obs.variant_id][obs.population_code] = obs
@@ -550,7 +570,7 @@ def triage_requests(db: Session, analysis_id: UUID, requests: list[TriageRequest
     merged_file = bool(parents) and bool(family_import_state(db, analysis_id).get("merged_file"))
     results = []
     for request in requests:
-        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents), relatives, doubtful, together, limits, stretches)
+        result = triage_rows(rows, populations, calls, request, scores, run, _origins(parents, limits), relatives, doubtful, together, limits, stretches)
         for v in result["variants"]:
             if str(v["variant_id"]) in parents:
                 v["parent_calls"] = parents[str(v["variant_id"])]
@@ -603,14 +623,15 @@ def analysis_relative_calls(db: Session, analysis_id: UUID) -> dict[str, list[di
         SegregationObservation.genotype, SegregationObservation.metadata_json,
     ).where(SegregationObservation.analysis_id == analysis_id,
             SegregationObservation.pedigree_member_id.in_(list(members)))):
-        calls[str(variant_id)].append({**members[member_id], "genotype": genotype, "depth": (meta or {}).get("DP"), "quality": (meta or {}).get("GQ")})
+        calls[str(variant_id)].append({**members[member_id], "genotype": genotype, "depth": (meta or {}).get("DP"), "quality": (meta or {}).get("GQ"),
+                                       "allele_reads": (meta or {}).get("AD")})
     return dict(calls)
 
 
 def _parents_of(relatives: dict[str, list[dict]]) -> dict[str, dict[str, dict]]:
     out = {}
     for variant_id, calls in relatives.items():
-        parents = {c["relation"].lower(): {k: c[k] for k in ("genotype", "depth", "quality")} for c in calls if c["relation"] in {"MOTHER", "FATHER"}}
+        parents = {c["relation"].lower(): {k: c.get(k) for k in ("genotype", "depth", "quality", "allele_reads")} for c in calls if c["relation"] in {"MOTHER", "FATHER"}}
         if parents:
             out[variant_id] = parents
     return out
@@ -631,11 +652,14 @@ def parentage_doubtful(db: Session, analysis_id: UUID) -> bool:
     ).order_by(TechnicalQCObservation.created_at.desc()).limit(1)) == "INCONSISTENT"
 
 
-def _origins(calls: dict[str, dict[str, dict]]) -> dict[str, str]:
-    return {vid: parental_origin((c.get("mother") or {}).get("genotype"), (c.get("father") or {}).get("genotype"))
-            for vid, c in calls.items()}
+def _origins(calls: dict[str, dict[str, dict]], limits: ReadLimits = ReadLimits()) -> dict[str, str]:
+    reads = lambda c: {"DP": c.get("depth"), "GQ": c.get("quality"), "AD": c.get("allele_reads")}  # noqa: E731
+    return {vid: origin_with_reads(m.get("genotype"), f.get("genotype"), reads(m), reads(f), limits)
+            for vid, c in calls.items() for m, f in [(c.get("mother") or {}, c.get("father") or {})]}
 
 
 def analysis_parental_origins(db: Session, analysis_id: UUID) -> dict[str, str]:
     """Parental origin per variant from recorded segregation genotypes of the proband's mother and father."""
-    return _origins(analysis_parent_calls(db, analysis_id))
+    from backend.app.domain.read_support import laboratory_read_limits
+
+    return _origins(analysis_parent_calls(db, analysis_id), laboratory_read_limits(db, analysis_id))

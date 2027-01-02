@@ -1015,7 +1015,8 @@ class ACMGSpecificationAssessmentService:
         # when a criterion waited for a person and no automated class was proposed.
         for row in current_rows.values():
             if row.review_version in (None, 0):
-                row.automated_assessment = {**(row.automated_assessment or {}), "combination_method": result.combination_method}
+                row.automated_assessment = {**(row.automated_assessment or {}), "combination_method": result.combination_method,
+                                            **({"combining_rules": rules} if (rules := (result.combination_metadata or {}).get("combining_rules")) else {})}
 
         if classification is not None:
             criterion_ids: list[str] = []

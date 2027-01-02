@@ -56,7 +56,7 @@ def laboratory_agreement(db, organization_id, access) -> dict[str, Any]:
                 if found := outcome(state, automated, final):
                     by_criterion[criterion][found] += 1
                     if found != "added":
-                        automatic[analysis_id, variant_id].append({"criterion": criterion, "strength": automated["strength"], "combination_method": automated.get("combination_method"),
+                        automatic[analysis_id, variant_id].append({"criterion": criterion, "strength": automated["strength"], "combination_method": automated.get("combination_method"), "combining_rules": automated.get("combining_rules"),
                                                                    "direction": "BENIGN" if criterion.startswith("B") else "PATHOGENIC"})
     classes = Counter(agreement({"UNCERTAIN_SIGNIFICANCE": "VUS"}.get(result, result), suggested_class(automatic[key])) for key, result in approved.items())
     return {

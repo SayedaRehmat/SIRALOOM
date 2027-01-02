@@ -54,7 +54,7 @@ export default function AssaysPage() {
     } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
 
-  const describe = (rule: Record<string, unknown>) => rule.direction === "RANGE" ? `${rule.minimum} – ${rule.maximum}` : `${rule.direction === "MIN" ? "≥" : rule.direction === "MAX" ? "≤" : "="} ${rule.threshold}`;
+  const describe = (rule: Record<string, unknown>) => rule.direction === "RANGE" ? `\u2066${rule.minimum} – ${rule.maximum}\u2069` : `\u2066${rule.direction === "MIN" ? "≥" : rule.direction === "MAX" ? "≤" : "="} ${rule.threshold}\u2069`;
 
   return (
     <section className="page-stack">
@@ -82,7 +82,7 @@ export default function AssaysPage() {
           <label>{t("assays.version")}<input value={version} onChange={e => setVersion(e.target.value)} required placeholder="v1.0" /></label>
           <label>{t("assays.type")}<select value={assayType} onChange={e => { setAssayType(e.target.value); setRules(startRules(e.target.value)); }}>{["WES", "WGS", "PANEL"].map(v => <option key={v} value={v}>{v}</option>)}</select></label>
         </div>
-        <table className="sl-table">
+        <div className="assay-rules"><table className="sl-table">
           <thead><tr><th>{t("assays.metric")}</th><th>{t("assays.direction")}</th><th>{t("assays.threshold")}</th><th>{t("assays.severity")}</th><th /></tr></thead>
           <tbody>{rules.map((rule, index) => <tr key={index}>
             <td><input aria-label={t("assays.metric")} value={rule.metric} onChange={e => update(index, { metric: e.target.value })} placeholder="mean_target_coverage" />{rule.metric && qcMetricName(rule.metric, t) !== rule.metric && <small className="muted">{qcMetricName(rule.metric, t)}</small>}</td>
@@ -93,7 +93,7 @@ export default function AssaysPage() {
             <td><select aria-label={t("assays.severity")} value={rule.severity} onChange={e => update(index, { severity: e.target.value as Rule["severity"] })}><option value="FAIL">{label("FAIL")}</option><option value="WARN">{label("WARN")}</option></select></td>
             <td><button type="button" className="text-button" onClick={() => setRules(rows => rows.filter((_, i) => i !== index))}>{t("assays.removeRule")}</button></td>
           </tr>)}</tbody>
-        </table>
+        </table></div>
         <div className="form-actions">
           <button type="button" className="secondary" onClick={() => setRules(rows => [...rows, { ...EMPTY_RULE }])}>{t("assays.addRule")}</button>
           <button type="submit" className="primary" disabled={busy || !name.trim() || !version.trim() || !rules.some(r => r.metric.trim())}>{t("assays.create")}</button>

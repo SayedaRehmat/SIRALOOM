@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import codecs
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -22,6 +23,14 @@ from typing import Any
 SEGMENT_SEPARATOR = "\r"
 DEFAULT_ENCODING = "^~\\&"
 ORDER_MESSAGE_TYPES = frozenset({"OML^O21", "ORM^O01"})
+
+
+# The answers of LOINC for 53034-5 and 53037-8, so that the hospital's system stores a value and not only our word.
+LOINC_ZYGOSITY = {"HETEROZYGOUS": ("LA6706-1", "Heterozygous"), "MULTIPLE_ALTERNATE_ALLELES": ("LA6706-1", "Heterozygous"),
+                  "HOMOZYGOUS_ALTERNATE": ("LA6705-3", "Homozygous"), "HOMOZYGOUS": ("LA6705-3", "Homozygous"),
+                  "HAPLOID_ALTERNATE": ("LA6707-9", "Hemizygous"), "HEMIZYGOUS": ("LA6707-9", "Hemizygous")}
+LOINC_CLASS = {"PATHOGENIC": ("LA6668-3", "Pathogenic"), "LIKELY_PATHOGENIC": ("LA26332-9", "Likely pathogenic"),
+               "VUS": ("LA26333-7", "Uncertain significance"), "LIKELY_BENIGN": ("LA26334-5", "Likely benign"), "BENIGN": ("LA6675-8", "Benign")}
 
 
 # ORC-1 codes that withdraw an order: cancel request, cancelled, discontinue request, discontinued.
@@ -68,12 +77,23 @@ class Message:
         return self.unescape(parts[component - 1]) if len(parts) >= component else ""
 
     def unescape(self, value: str) -> str:
+        """One pass from left to right, so that an escaped escape character starts nothing new. \\Xhh..\\ holds letters as bytes."""
         e = self.escape
         if not e or e not in value:
             return value
-        return (value.replace(f"{e}F{e}", "|").replace(f"{e}S{e}", self.component)
-                .replace(f"{e}R{e}", self.repetition).replace(f"{e}T{e}", self.subcomponent)
-                .replace(f"{e}E{e}", e))
+        marks = {"F": "|", "S": self.component, "R": self.repetition, "T": self.subcomponent, "E": e, ".br": " "}
+
+        def meant(match: re.Match[str]) -> str:
+            code = match[1]
+            if code[:1] != "X":
+                return marks.get(code, match[0])
+            try:
+                return bytes.fromhex(code[1:]).decode("utf-8")
+            except ValueError:
+                return match[0]
+
+        x = re.escape(e)
+        return re.sub(rf"{x}([^{x}]*){x}", meant, value)
 
     @property
     def message_type(self) -> str:
@@ -306,6 +326,13 @@ def _obx(set_id: int, value_type: str, code: str, display: str, value: str, sub_
                      "", "", "", "", "", status])
 
 
+def _answer(set_id: int, code: str, display: str, value: Any, group: int, status: str) -> str:
+    """A text, or the code and name of a LOINC answer."""
+    if isinstance(value, tuple):
+        return _obx(set_id, "CWE", code, display, f"{value[0]}^{escape(value[1])}^LN", sub_id=str(group), status=status)
+    return _obx(set_id, "ST", code, display, escape(value), sub_id=str(group), status=status)
+
+
 def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any], control_id: str,
                    pdf_bytes: bytes | None = None, receiving_application: str = "",
                    receiving_facility: str = "") -> str:
@@ -339,11 +366,13 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
         }),
     ]
     set_id = 1
-    from backend.app.reporting.service import _result_statement
+    from backend.app.reporting.service import _result_statement, reported_secondary, result_summary
 
-    summary = _result_statement(content.get("final_result") or {})
+    secondary = reported_secondary(content)
+    nothing = not int((content.get("final_result") or {}).get("reportable_findings_count") or 0) and not secondary
+    summary = result_summary(content) + (f". {_result_statement(content.get('final_result') or {})}" if nothing else "")
     if summary:
-        lines.append(_obx(set_id, "TX", "51968-6", "Genetic disease analysis overall interpretation",
+        lines.append(_obx(set_id, "TX", "51968-6", "Discrete variation analysis overall interpretation",
                           escape(summary), status=status))
         set_id += 1
     group = 0
@@ -361,12 +390,21 @@ def result_message(*, report: Any, content: dict[str, Any], order: dict[str, Any
             ("81252-9", "Discrete genetic variant",
              f"{genomic.get('build')}:{genomic.get('chromosome')}:{genomic.get('position')}:"
              f"{genomic.get('reference')}>{genomic.get('alternate')}" if genomic.get("position") else None),
-            ("53034-5", "Allelic state", genotype.get("zygosity") or finding.get("zygosity")),
-            ("53037-8", "Genetic variation clinical significance [Imp]", finding.get("classification")),
+            ("53034-5", "Allelic state", LOINC_ZYGOSITY.get(str(genotype.get("zygosity") or finding.get("zygosity")), None)),
+            ("53037-8", "Genetic variation clinical significance [Imp]", LOINC_CLASS.get(str(finding.get("classification")), finding.get("classification"))),
         ]
         for code, display, value in rows:
             if value:
-                lines.append(_obx(set_id, "ST", code, display, escape(value), sub_id=str(group), status=status))
+                lines.append(_answer(set_id, code, display, value, group, status))
+                set_id += 1
+    for row in secondary:
+        group += 1
+        for code, display, value in (
+                ("48018-6", "Gene studied [ID]", row.get("gene")), ("48004-6", "DNA change (c.HGVS)", row.get("name")),
+                ("53037-8", "Genetic variation clinical significance [Imp]", LOINC_CLASS.get(str(row.get("classification")), row.get("classification"))),
+                ("48767-8", "Annotation comment [Interpretation] Narrative", "Secondary finding")):
+            if value:
+                lines.append(_answer(set_id, code, display, value, group, status))
                 set_id += 1
     if pdf_bytes:
         encoded = base64.b64encode(pdf_bytes).decode("ascii")

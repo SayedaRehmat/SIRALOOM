@@ -126,3 +126,30 @@ def test_import_is_disabled_without_configured_roots(intake, monkeypatch):
     monkeypatch.setattr(large_intake.settings, "lab_import_roots", "")
     response = intake["client"].get("/api/v1/lab-storage", params={"path": "/data"})
     assert response.status_code == 404
+
+
+def test_two_requests_for_the_same_place_never_mix(tmp_path):
+    """A retry can arrive while the first request still runs: only one of them may be added."""
+    part, first, second = tmp_path / "data.part", tmp_path / "a", tmp_path / "b"
+    part.write_bytes(b"")
+    first.write_bytes(b"line 1\nline 2\n")
+    second.write_bytes(b"line 1\nline 2\n")
+    assert large_intake._add_piece(part, first, 0) == (True, 14)
+    assert large_intake._add_piece(part, second, 0) == (False, 14)          # the place is taken; the caller answers 409 with 14
+    assert part.read_bytes() == b"line 1\nline 2\n"
+
+
+def test_an_overtaken_chunk_is_refused_with_the_right_place(intake, monkeypatch):
+    client, case_id = intake["client"], intake["case_id"]
+    session = _create(client, case_id, len(VCF)).json()["session_id"]
+    add = large_intake._add_piece
+
+    def overtaken(part, piece, expected):
+        part.write_bytes(VCF[:1000])            # the other request was faster
+        return add(part, piece, expected)
+
+    monkeypatch.setattr(large_intake, "_add_piece", overtaken)
+    late = client.put(f"/api/v1/upload-sessions/{session}?offset=0", content=VCF[:1000])
+    assert late.status_code == 409 and late.json()["detail"]["offset"] == 1000
+    directory = large_intake._session_dir(session)
+    assert (directory / "data.part").read_bytes() == VCF[:1000] and not list(directory.glob("piece-*"))

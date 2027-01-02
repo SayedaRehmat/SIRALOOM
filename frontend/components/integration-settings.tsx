@@ -121,7 +121,7 @@ export function IntegrationSettings({ apiFetch, canEdit, canApprove }: { apiFetc
       <tbody>{credentials.map((c) => <tr key={c.credential_id}>
         <td>{c.name}</td><td><code>{c.key_prefix}…</code></td><td>{when(c.last_used_at)}</td>
         <td>{c.revoked_at ? label("REVOKED") : label("ACTIVE")}</td>
-        <td>{!c.revoked_at && <button type="button" className="secondary" disabled={busy} onClick={() => void revoke(c.credential_id)}>{t("integration.revoke")}</button>}</td>
+        <td>{!c.revoked_at && <button type="button" className="secondary" disabled={busy} onClick={() => { if (window.confirm(t("integration.confirmRevoke").replace("{name}", c.name))) void revoke(c.credential_id); }}>{t("integration.revoke")}</button>}</td>
       </tr>)}</tbody></table>}
     <div className="m10-form-grid">
       <label>{t("integration.keyName")}<input value={keyName} onChange={(e) => setKeyName(e.target.value)} maxLength={100} placeholder="Mirth Connect" /></label>

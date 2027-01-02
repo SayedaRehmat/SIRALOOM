@@ -2,7 +2,9 @@
 
 The note is matched against the pinned HPO release's term labels and exact synonyms (whole words, longest
 phrase first, so "focal seizure" wins over "seizure"). A phrase preceded in its sentence by a negation
-("no", "denies", "without", "absence of", "negative for", "not") is suggested as EXCLUDED. Each suggestion
+("no", "denies", "without", "absence of", "negative for", "not") or followed by one ("seizures: none", "ataxia was not
+seen") is suggested as EXCLUDED. In a list after a negation ("no seizures, hypotonia or ataxia") every item is negated
+when the list ends with "or"; without it the meaning is open, and the item is CONFLICTING: a person reads the sentence. Each suggestion
 carries the sentence it came from. Nothing leaves the server; no language model is involved.
 """
 from __future__ import annotations
@@ -11,6 +13,9 @@ import re
 from typing import Any
 
 NEGATION = re.compile(r"\b(no|not|denies|denied|without|absence of|absent|negative for|free of|never had|ruled out)\b", re.I)
+# What can stand between a finding and its own negation: "ataxia was not seen", "hearing loss: no", "hypotonia absent".
+NEGATED_AFTER = re.compile(r"^\s*[:=–-]?\s*(?:(?:is|are|was|were|has been|have been)\s+)?"
+                           r"(?:no|none|nil|absent|negative|denied|excluded|ruled out|not (?:present|seen|observed|noted|found|reported))\b(?!\s+\w+ing\b)", re.I)
 _SENTENCES = re.compile(r"(?<=[.;!?])\s+|\n+")
 _WORD = re.compile(r"[a-z0-9]+")
 MIN_PHRASE_CHARS = 5
@@ -57,11 +62,18 @@ def suggest_terms(note: str, index: dict[tuple[str, ...], tuple[str, str]], *, m
             n, (term_id, label) = match
             before = sentence[:words[i][1]]
             # negation applies within the clause before the phrase
-            clause = re.split(r"[,:]|\bbut\b|\bhowever\b", before, flags=re.I)[-1]
+            part = re.split(r"[:]|\bbut\b|\bhowever\b", before, flags=re.I)[-1]
+            clause = part.rsplit(",", 1)[-1]
+            after = sentence[words[i + n - 1][1] + len(words[i + n - 1][0]):]
             if FAMILY.search(clause):
                 i += n
                 continue
-            status = "EXCLUDED" if NEGATION.search(clause) else "PRESENT"
+            status = "PRESENT"
+            if NEGATION.search(clause) or NEGATED_AFTER.search(after):
+                status = "EXCLUDED"
+            elif negated := NEGATION.search(part):
+                list_ = part[negated.start():] + re.split(r"[:]|\bbut\b|\bhowever\b", after, flags=re.I)[0]
+                status = "EXCLUDED" if re.search(r"\bn?or\b", list_, re.I) else "CONFLICTING"
             text = sentence[words[i][1]:words[i + n - 1][1] + len(words[i + n - 1][0])]
             entry = found.setdefault(term_id, {"hpo_id": term_id, "label": label, "status": status,
                                                "matched_text": text, "sentence": sentence.strip()})

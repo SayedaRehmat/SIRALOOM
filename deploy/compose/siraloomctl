@@ -129,6 +129,48 @@ ask() {
   read -r -p "$prompt${default:+ [$default]}: " reply || true; echo "${reply:-$default}"
 }
 
+# ask_right <check> <prompt> <default> [ENV_VAR]: an answer that cannot work is explained and asked again, before anything is
+# written. The check gets the answer, prints it as it will be used, or says what is wrong and fails.
+ask_right() {
+  local check="$1" var="${4:-}" reply result tries; shift
+  for tries in 1 2 3 4 5; do
+    reply="$(ask "$@")"
+    if result="$("$check" "$reply")"; then echo "$result"; return 0; fi
+    [[ "$NONINTERACTIVE" != 1 ]] || die "${var:+$var: }$result"
+    warn "$result"
+    [[ -z "$var" ]] || unset "$var"
+    [[ -t 0 || "$tries" -lt 3 ]] || break
+  done
+  die "Nothing was installed."
+}
+right_folder() {
+  local d="${1/#\~/$HOME}"; d="${d%/}"
+  [[ "$d" =~ ^(/[A-Za-z0-9._+@-]+)+$ ]] || { echo "'$1' cannot be the data directory. Write the whole path from /, without spaces, for example /srv/siraloom."; return 1; }
+  echo "$d"
+}
+right_site() {
+  local s="${1,,}"; s="${s//https:\/\//}"; s="${s//http:\/\//}"; s="${s%/}"
+  [[ "$s" == :443 || "$s" =~ ^[a-z0-9][a-z0-9.-]*(,\ ?[a-z0-9][a-z0-9.-]*)*$ ]] || {
+    echo "'$1' cannot be the address. Write only the name or the IP address, for example siraloom.hospital.org, several with commas between them, or :443. Another port is chosen with INSTALL_HTTPS_PORT before the command."; return 1; }
+  echo "$s"
+}
+right_tls() {   # uses data_dir of cmd_install
+  local one two rest file
+  [[ "$1" == internal ]] && { echo internal; return; }
+  [[ "$1" =~ ^[^[:space:]/@]+@[^[:space:]/@]+\.[^[:space:]/@]+$ ]] && { echo "$1"; return; }
+  read -r one two rest <<< "$1"
+  [[ -z "$rest" && "$one" == /etc/siraloom/tls/?* && "$two" == /etc/siraloom/tls/?* ]] || {
+    echo "'$1' is not understood. Write internal, or an email address, or your certificate and its key: put both files in $data_dir/tls and write /etc/siraloom/tls/cert.pem /etc/siraloom/tls/key.pem"; return 1; }
+  for file in "$one" "$two"; do
+    [[ -s "$data_dir/tls/${file#/etc/siraloom/tls/}" ]] || { echo "The file $data_dir/tls/${file#/etc/siraloom/tls/} is not there. Put your certificate and its key in $data_dir/tls first."; return 1; }
+  done
+  echo "$one $two"
+}
+right_identity() { case "${1,,}" in local|oidc) echo "${1,,}" ;; *) echo "'$1' is not known. Write local or oidc."; return 1 ;; esac; }
+right_issuer() { [[ "$1" =~ ^https://[^[:space:]\"\$\`]+$ ]] && echo "$1" || { echo "'$1' is not an address that begins with https://"; return 1; }; }
+right_word() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._:/@-]*$ ]] && echo "$1" || { echo "'$1' is not possible here: letters, digits and . _ : / @ - only."; return 1; }; }
+right_port() { [[ -z "$1" ]] && return; [[ "$1" =~ ^[0-9]{1,5}$ ]] && (( 10#$1 >= 1 && 10#$1 <= 65535 )) && echo "$1" || { echo "'$1' is not a port: a number from 1 to 65535."; return 1; }; }
+
 # Another web server on this computer: said before anything is written, with its name when it can be seen.
 # Not only on 127.0.0.1: a program that listens on one network address of the server is in the way too.
 port_answers() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || [[ -n "$(ss -Hltn "sport = :$1" 2>/dev/null || true)" ]]; }
@@ -169,20 +211,20 @@ cmd_install() {
   log "SIRALOOM installation"
   accept_agreement
   local data_dir site tls version registry identity
-  data_dir=$(ask "Data directory (patient data, references, database)" "/srv/siraloom" INSTALL_DATA_DIR)
-  site=$(ask "Server address users will open (DNS name, or :443 for any address)" "$(hostname -f 2>/dev/null || uname -n)" INSTALL_SITE_ADDRESS)
+  data_dir=$(ask_right right_folder "Data directory (patient data, references, database)" "/srv/siraloom" INSTALL_DATA_DIR)
+  site=$(ask_right right_site "Server address users will open (DNS name, or :443 for any address)" "$(hostname -f 2>/dev/null || uname -n)" INSTALL_SITE_ADDRESS)
   echo "TLS: 'internal' = installation CA for intranets; an email = automatic public certificate;"
   echo "     '/etc/siraloom/tls/cert.pem /etc/siraloom/tls/key.pem' = your hospital certificate."
-  tls=$(ask "TLS mode" "internal" INSTALL_TLS)
-  identity=$(ask "Identity: 'local' (built-in accounts) or 'oidc' (your SSO: Keycloak, Entra ID, ADFS, Okta)" "local" INSTALL_AUTH_PROVIDER)
-  version=$(ask "SIRALOOM version" "$(cat "$HERE/VERSION" 2>/dev/null || echo latest)" INSTALL_VERSION)
-  registry=$(ask "Image registry (leave 'siraloom' for images loaded from the offline bundle)" "siraloom" INSTALL_REGISTRY)
+  tls=$(ask_right right_tls "TLS mode" "internal" INSTALL_TLS)
+  identity=$(ask_right right_identity "Identity: 'local' (built-in accounts) or 'oidc' (your SSO: Keycloak, Entra ID, ADFS, Okta)" "local" INSTALL_AUTH_PROVIDER)
+  version=$(ask_right right_word "SIRALOOM version" "$(cat "$HERE/VERSION" 2>/dev/null || echo latest)" INSTALL_VERSION)
+  registry=$(ask_right right_word "Image registry (leave 'siraloom' for images loaded from the offline bundle)" "siraloom" INSTALL_REGISTRY)
 
   local oidc_lines=""
   if [[ "$identity" == "oidc" ]]; then
     local issuer client
-    issuer=$(ask "OIDC issuer URL (e.g. https://sso.hospital.org/realms/genomics)" "" INSTALL_OIDC_ISSUER)
-    client=$(ask "OIDC client ID registered for SIRALOOM (public client, PKCE)" "siraloom" INSTALL_OIDC_CLIENT_ID)
+    issuer=$(ask_right right_issuer "OIDC issuer URL (e.g. https://sso.hospital.org/realms/genomics)" "" INSTALL_OIDC_ISSUER)
+    client=$(ask_right right_word "OIDC client ID registered for SIRALOOM (public client, PKCE)" "siraloom" INSTALL_OIDC_CLIENT_ID)
     oidc_lines=$'OIDC_ISSUER='"$issuer"$'\nOIDC_AUDIENCE='"$client"$'\nOIDC_CLIENT_ID='"$client"$'\n# Set false if your IdP does not emit email_verified (common for Entra ID / ADFS)\nOIDC_REQUIRE_VERIFIED_EMAIL=true'
   fi
 
@@ -190,6 +232,8 @@ cmd_install() {
   [[ "$site" == :* ]] && { scheme_host="$(own_address)"; scheme_host="${scheme_host:-$(uname -n)}"; }
   # Users type the port unless it is 443; without root (Apptainer) ports below 1024 are not available.
   local https_port="${INSTALL_HTTPS_PORT:-}" http_port="${INSTALL_HTTP_PORT:-}" port_lines=""
+  https_port="$(right_port "$https_port")" || die "INSTALL_HTTPS_PORT: $https_port"
+  http_port="$(right_port "$http_port")" || die "INSTALL_HTTP_PORT: $http_port"
   if [[ "$ENGINE" == apptainer ]]; then https_port="${https_port:-8443}"; http_port="${http_port:-8080}"; fi
   if [[ -n "$https_port$http_port" ]]; then
     https_port="${https_port:-443}"
@@ -520,12 +564,32 @@ cmd_backup_database() {
   log "Pre-upgrade database dump written to $dest"
 }
 
+# These two belong to the laboratory and not to this computer: without them the license and the second sign-in step of every
+# account stopped working after a restore on a new server. The connections are only named: a copy made to test the backup must not
+# send results or emails.
+take_over_settings() {   # the env file of the backup
+  local key line others
+  for key in INSTALLATION_ID LOCAL_AUTH_SECRET; do
+    line="$(grep -E "^${key}=." "$1" | tail -1 || true)"
+    [[ -n "$line" ]] || continue
+    (umask 077; { grep -vE "^${key}=" "$ENV_FILE" || true; echo "$line"; } > "$ENV_FILE.new") && mv -f "$ENV_FILE.new" "$ENV_FILE"
+  done
+  set -a; source "$ENV_FILE"; set +a
+  others="$(grep -oE "^(OIDC|INTEGRATION|LIMS|SMTP|MAIL)_[A-Z_]+=." "$1" | sed 's/=.$//' | while read -r key; do
+    [[ "$(grep -E "^${key}=" "$1" | tail -1)" == "$(grep -E "^${key}=" "$ENV_FILE" | tail -1)" ]] || echo "$key"; done | paste -sd' ' - || true)"
+  [[ -z "$others" ]] || warn "Connections of the old server are not taken over, so that a test copy sends nothing. If this is the new main server, copy these lines from $1 to $ENV_FILE and restart: $others"
+}
+is_newer() { [[ "$1" != "$2" && "$(printf '%s\n' "${1//-/\~}" "${2//-/\~}" | sort -V | tail -1)" == "${1//-/\~}" ]]; }   # 1.0.0 comes after 1.0.0-rc9
+
 cmd_restore() {
   require_env
   local src="${1:-}"
   [[ -d "$src" && -f "$src/database.dump" ]] || die "Usage: siraloomctl restore <backup-directory>"
   src="$(cd "$src" && pwd)"
   (cd "$src" && sha256sum -c SHA256SUMS) || die "Backup checksum verification failed."
+  local made; made="$(cat "$src/VERSION" 2>/dev/null || true)"
+  ! is_newer "${made:-$SIRALOOM_VERSION}" "$SIRALOOM_VERSION" \
+    || die "This backup was made with SIRALOOM $made, which is newer than this installation ($SIRALOOM_VERSION). Install $made or later, then restore. Nothing was changed."
   # Everything is checked before anything is changed. An installation without any file yet has an empty list, which sha256sum calls an error.
   if [[ -d "$src/files" && -s "$src/FILES.SHA256" ]]; then
     log "Checking the files of the backup"
@@ -538,6 +602,7 @@ cmd_restore() {
   "${COMPOSE[@]}" stop api worker beat frontend proxy
   "${COMPOSE[@]}" exec -T postgres pg_restore -U siraloom -d siraloom --clean --if-exists --no-owner --single-transaction --exit-on-error < "$src/database.dump" \
     || die "The database could not be restored. It is as it was before; the message above says why. Run ./siraloomctl start, or restore again."
+  [[ ! -f "$src/env" ]] || take_over_settings "$src/env"
   if [[ -d "$src/files" ]]; then
     cp -a "$src/files/." "$SIRALOOM_DATA_DIR/"
   else

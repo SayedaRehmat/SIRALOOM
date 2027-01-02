@@ -60,7 +60,7 @@ export function CutoffPack({ onApplied }: { onApplied?: () => void }) {
     // 0.0000029999999999999997 is 0.000003 written by the computer
     const value = Number.isFinite(Number(raw)) && raw !== null && raw !== "" ? Number(Number(raw).toPrecision(8)).toLocaleString("en-US", { maximumFractionDigits: 15, useGrouping: false }) : raw;
     const sign = { LESS_THAN: "<", LESS_THAN_OR_EQUAL: "≤", GREATER_THAN: ">", GREATER_THAN_OR_EQUAL: "≥" }[String(params.comparison)] ?? "";
-    return `${sign} ${value} · ${params.population_level ? label(String(params.population_level)) : ""} · AN ≥ ${params.minimum_allele_number}${params.strength ? ` · ${label(String(params.strength))}` : ""}`;
+    return `\u2066${sign} ${value}\u2069 · ${params.population_level ? label(String(params.population_level)) : ""} · \u2066AN ≥ ${params.minimum_allele_number}\u2069${params.strength ? ` · ${label(String(params.strength))}` : ""}`;
   };
 
   return (
@@ -108,7 +108,7 @@ export function CutoffPack({ onApplied }: { onApplied?: () => void }) {
       {rows.some(({ p }) => p.status === "NOT_A_FREQUENCY" || p.status === "CANNOT_CITE") && <details><summary>{t("cutoffs.manualList")}</summary>
         <div className="cutoff-list"><table className="sl-table"><tbody>{rows.filter(({ p }) => p.status === "NOT_A_FREQUENCY" || p.status === "CANNOT_CITE").map(({ spec, p }) => (
           <tr key={key(spec.id, p.criterion)}><td>{spec.specification_id} v{spec.version}</td><td>{spec.gene_scope.join(", ")}</td><td>{p.criterion}</td>
-            <td>{p.status === "CANNOT_CITE" ? `${t("cutoffs.cannotCite")}: ${p.options?.[0]?.check ?? ""}` : t("cutoffs.notFrequency")}</td>
+            <td>{p.status === "CANNOT_CITE" ? `${t("cutoffs.cannotCite")}: ${p.options?.[0]?.check ?? ""}` : p.note?.includes("confidence interval") ? say(p.note) : t("cutoffs.notFrequency")}</td>
             <td><blockquote className="cutoff-quote">{plain(p.text?.[0] ?? "")}</blockquote></td></tr>))}</tbody></table></div></details>}
     </section>
   );

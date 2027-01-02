@@ -8,7 +8,7 @@ def _family(affected_carriers, extra=()):
     return [S("proband", True, True, is_proband=True), *[S(f"r{i}", True, True) for i in range(affected_carriers)], *extra]
 
 
-@pytest.mark.parametrize("n,strength", [(2, None), (3, "SUPPORTING"), (4, "SUPPORTING"), (5, "MODERATE"), (7, "STRONG")])
+@pytest.mark.parametrize("n,strength", [(2, None), (3, "SUPPORTING"), (4, "MODERATE"), (5, "STRONG"), (7, "STRONG")])
 def test_meioses_to_strength(n, strength):
     out = score_segregation(_family(n))
     assert out["criterion"] == "PP1" and out["meioses"] == n and out["suggested_strength"] == strength

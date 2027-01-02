@@ -58,6 +58,7 @@ def cmd_modules(_args) -> int:
 # Operational floor for the data volume: below this, uploads, staging and analyses fail.
 STORAGE_MIN_FREE_BYTES = 10 * 1024**3
 STORAGE_MIN_FREE_FRACTION = 0.05
+STORAGE_PLENTY_BYTES = 500 * 1024**3      # 5 % of a large storage system is still room for several genomes
 
 
 def cmd_doctor(args) -> int:
@@ -117,7 +118,7 @@ def cmd_doctor(args) -> int:
             usage = shutil.disk_usage(root)
             free_gib = usage.free / 1024**3
             free_report.append(f"{label} {free_gib:.1f} GiB free")
-            if usage.free < STORAGE_MIN_FREE_BYTES or usage.free / usage.total < STORAGE_MIN_FREE_FRACTION:
+            if usage.free < STORAGE_MIN_FREE_BYTES or (usage.free / usage.total < STORAGE_MIN_FREE_FRACTION and usage.free < STORAGE_PLENTY_BYTES):
                 low.append(f"{label} has only {free_gib:.1f} GiB ({usage.free / usage.total:.0%}) free: {root}")
         if low:
             raise RuntimeError("low disk space - " + "; ".join(low))
