@@ -511,6 +511,14 @@ def _answered_evidence_queries(db: Session, analysis_id: UUID) -> set[tuple]:
             ResourceExecutionRecord.status.in_(("SUCCESS", "NO_DATA"))))}
 
 
+def _unreadable_before(db: Session, analysis_id: UUID, resource_id: UUID) -> int:
+    """Unreadable frequency records in the chunks that were stored before an interruption."""
+    stored = db.scalars(select(ResourceExecutionRecord.metadata_json).where(
+        ResourceExecutionRecord.analysis_id == analysis_id, ResourceExecutionRecord.step_id == "population",
+        ResourceExecutionRecord.resource_id == resource_id, ResourceExecutionRecord.status == "SUCCEEDED"))
+    return sum(int(((m or {}).get("query_outcomes") or {}).get("SOURCE_RECORD_UNREADABLE") or 0) for m in stored)
+
+
 def _failed_evidence_queries(db: Session, analysis_id: UUID) -> list[dict[str, object]]:
     """Evidence queries that failed and were never answered, each reason once. An analysis that was interrupted skips the batches it
     finished before: what had failed in them was forgotten, and the evidence step looked complete."""
@@ -4199,10 +4207,7 @@ def run_variant_analysis(analysis_id: UUID) -> None:
                             yield chunk
 
                     # Chunks stored before an interruption are not read again: their unreadable records count too.
-                    unreadable_before = sum(int(((m or {}).get("query_outcomes") or {}).get("SOURCE_RECORD_UNREADABLE") or 0) for m in db.scalars(
-                        select(ResourceExecutionRecord.metadata_json).where(
-                            ResourceExecutionRecord.analysis_id == analysis.id, ResourceExecutionRecord.step_id == "population",
-                            ResourceExecutionRecord.resource_id == resource.id, ResourceExecutionRecord.status == "SUCCEEDED")))
+                    unreadable_before = _unreadable_before(db, analysis.id, resource.id)
                     unreadable_population_records: list[dict] = []
                     population_variant_total = 0
                     population_context = {"analysis_id": analysis.id, "resource_id": resource.id, "now": _now(),

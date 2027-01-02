@@ -1,6 +1,7 @@
 """The program as it is delivered: compiled, with the license key sealed in it, and without the source text.
 
-    python scripts/release/protect_code.py --source . --out /protected --cython cython [--key PUBLIC_KEY]
+    python scripts/release/protect_code.py --source . --out /protected [--key PUBLIC_KEY]
+    python scripts/release/protect_code.py --check      (every change on GitHub: can the program still be compiled?)
 
 * The program becomes machine code (Cython, then gcc); a few modules that cannot, become Python byte code.
   Neither needs the source text, which is not in the package.
@@ -19,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -31,6 +33,8 @@ SCRIPTS = ("scripts/__init__.py", "scripts/start_api.sh", "scripts/start_worker.
            # used by the page Reference data (delivered_script in backend/app/domain/data_sources.py)
            "scripts/generate_vep_cache_manifest.py", "scripts/reference/build_ncbi_grch38_reference_package.py")
 DIRECTIVES = "language_level=3,binding=True,annotation_typing=False,embedsignature=False,emit_code_comments=False"
+# The function that runs an analysis is long and deep: with Python's usual limit Cython stopped at it (package rc103).
+CYTHON = "import sys; sys.setrecursionlimit(5000); from Cython.Compiler.Main import setuptools_main; sys.exit(setuptools_main())"
 LICENSE = "backend/app/platform/license.py"
 WORK = "backend/app/workflows/variant.py"        # the same key a second time, inside the function that makes the results
 CANCELED = "deploy/vendor/canceled-licenses.txt"
@@ -66,11 +70,31 @@ def is_compiled(relative: Path) -> bool:
     return relative.name != "__init__.py" and not relative.as_posix().startswith(NOT_COMPILED)
 
 
-def compile_module(root: Path, relative: Path, cython: str) -> str:
+def to_c(module: str, source: Path, c_file: Path) -> list[str]:
+    return [sys.executable, "-c", CYTHON, "-X", DIRECTIVES, "--module-name", module, str(source), "-o", str(c_file)]
+
+
+def check(source: Path, jobs: int) -> int:
+    """Only the first half of the work, without the C compiler: a problem is seen before the change is merged."""
+    chosen = sorted((p for p in (source / "backend").rglob("*.py") if is_compiled(p.relative_to(source))), key=lambda p: -p.stat().st_size)
+
+    def one(path: Path) -> str:
+        relative = path.relative_to(source)
+        with tempfile.TemporaryDirectory() as folder:
+            done = subprocess.run(to_c(".".join(relative.with_suffix("").parts), relative, Path(folder) / "module.c"), cwd=source, capture_output=True, text=True)
+        return f"{relative}: {done.stderr[-1500:]}" if done.returncode else ""
+
+    with ThreadPoolExecutor(jobs) as pool:
+        problems = [p for p in pool.map(one, chosen) if p]
+    print("\n".join(problems) or f"{len(chosen)} modules can be compiled")
+    return 1 if problems or not chosen else 0
+
+
+def compile_module(root: Path, relative: Path) -> str:
     source, c_file = root / relative, (root / relative).with_suffix(".c")
     module = ".".join(relative.with_suffix("").parts)
     target = source.with_name(source.stem + sysconfig.get_config_var("EXT_SUFFIX"))
-    steps = ([cython, "-X", DIRECTIVES, "--module-name", module, str(relative), "-o", str(relative.with_suffix(".c"))],
+    steps = (to_c(module, relative, relative.with_suffix(".c")),
              ["gcc", "-shared", "-fPIC", "-O1", "-g0", "-w", "-fwrapv", "-fno-strict-aliasing", "-s",
               "-I", sysconfig.get_paths()["include"], str(relative.with_suffix(".c")), "-o", str(target.relative_to(root))])
     for step in steps:   # relative paths: the same source gives the same file wherever it is built
@@ -85,12 +109,16 @@ def compile_module(root: Path, relative: Path, cython: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path("."))
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--cython", default="cython")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--check", action="store_true")
     parser.add_argument("--key", default=os.environ.get("SIRALOOM_LICENSE_PUBLIC_KEY", ""))
     parser.add_argument("--tests-out", type=Path, help="Where the one module that the tests need in an open form is written")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     args = parser.parse_args()
+    if args.check:
+        return check(args.source.resolve(), args.jobs)
+    if not args.out:
+        parser.error("--out is needed")
     key = args.key.strip()
     if key:
         # A damaged key would refuse every license of every laboratory.
@@ -119,8 +147,8 @@ def main() -> int:
     files = [p.relative_to(args.out) for p in sorted((args.out / "backend").rglob("*.py"))]
     chosen = sorted((f for f in files if is_compiled(f)), key=lambda f: -(args.out / f).stat().st_size)   # the largest first
     with ThreadPoolExecutor(args.jobs) as pool:
-        open_copy = [pool.submit(compile_module, args.tests_out, Path(WORK), args.cython)] if args.tests_out else []
-        problems = [p for p in pool.map(lambda f: compile_module(args.out, f, args.cython), chosen) if p] + [p for f in open_copy if (p := f.result())]
+        open_copy = [pool.submit(compile_module, args.tests_out, Path(WORK))] if args.tests_out else []
+        problems = [p for p in pool.map(lambda f: compile_module(args.out, f), chosen) if p] + [p for f in open_copy if (p := f.result())]
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1
