@@ -7,6 +7,7 @@ Turnaround is case creation to first signed report.
 """
 from __future__ import annotations
 
+import math
 import statistics
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
@@ -92,12 +93,13 @@ def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datet
             stage = "NEEDS_ATTENTION"
         stage_counts[stage] += 1
         created = _aware(case.created_at)
-        signed = [_aware(r.approved_at) for r in reports[case.id] if r.status == "FINAL" and r.approved_at]
+        # A revised report replaces the first one (SUPERSEDED); the first signature still ended the waiting.
+        signed = [_aware(r.approved_at) for r in reports[case.id] if r.status in {"FINAL", "SUPERSEDED"} and r.approved_at]
         if signed and created:
             first = min(signed)
             if first >= now - timedelta(days=90):
                 turnaround.append((first - created).total_seconds() / 86400)
-        if signed:
+        if any(r.status == "FINAL" and r.approved_at for r in reports[case.id]):
             last = max((r for r in reports[case.id] if r.status == "FINAL" and r.approved_at), key=lambda r: _aware(r.approved_at))
             finished.append({"case_id": str(case.id), "case_identifier": case.case_identifier, "analysis_id": str(last.analysis_id),
                              "report_version": last.report_version, "signed_at": _aware(last.approved_at).isoformat()})
@@ -122,7 +124,7 @@ def work_summary(db, organization_id: UUID, *, target_days: int = 14, now: datet
         "turnaround_90_days": {
             "signed_cases": len(tat),
             "median_days": round(statistics.median(tat), 1) if tat else None,
-            "p90_days": round(tat[min(len(tat) - 1, int(0.9 * len(tat)))], 1) if tat else None,
+            "p90_days": round(tat[math.ceil(0.9 * len(tat)) - 1], 1) if tat else None,
             "within_target_pct": round(100 * sum(1 for d in tat if d <= target_days) / len(tat), 1) if tat else None,
         },
     }

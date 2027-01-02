@@ -96,3 +96,23 @@ def test_signed_reports_are_listed_newest_first():
                for c, a, v, d in ((cases[0], analyses[0], 2, 5), (cases[1], analyses[1], 1, 3), (cases[0], analyses[0], 4, 1))]
     out = wd.work_summary(_DB(cases, analyses, reports), uuid4(), now=now)
     assert [(r["case_identifier"], r["report_version"]) for r in out["signed"]] == [("A", 4), ("B", 1)] and out["signed_total"] == 2
+
+
+def test_a_revised_report_keeps_the_time_of_the_first_signature():
+    """N463: only the newest signed report counted, so a correction after a month looked like a late first report."""
+    now = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    case = SimpleNamespace(id=uuid4(), case_identifier="A", created_at=now - timedelta(days=40))
+    analysis = SimpleNamespace(id=uuid4(), case_id=case.id, status="SUCCEEDED", created_at=now - timedelta(days=39))
+    reports = [SimpleNamespace(case_id=case.id, analysis_id=analysis.id, report_version=v, status=s, approved_at=now - timedelta(days=d))
+               for v, s, d in ((1, "SUPERSEDED", 30), (2, "FINAL", 1))]
+    out = wd.work_summary(_DB([case], [analysis], reports), uuid4(), now=now)
+    assert out["turnaround_90_days"]["median_days"] == 10.0 and out["turnaround_90_days"]["within_target_pct"] == 100.0
+    assert out["signed"][0]["report_version"] == 2
+
+
+def test_the_90th_percentile_is_the_ninth_of_ten():
+    now = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    cases = [SimpleNamespace(id=uuid4(), case_identifier=str(i), created_at=now - timedelta(days=i)) for i in range(1, 11)]
+    analyses = [SimpleNamespace(id=uuid4(), case_id=c.id, status="SUCCEEDED", created_at=c.created_at) for c in cases]
+    reports = [SimpleNamespace(case_id=c.id, analysis_id=a.id, report_version=1, status="FINAL", approved_at=now) for c, a in zip(cases, analyses)]
+    assert wd.work_summary(_DB(cases, analyses, reports), uuid4(), now=now)["turnaround_90_days"]["p90_days"] == 9.0
