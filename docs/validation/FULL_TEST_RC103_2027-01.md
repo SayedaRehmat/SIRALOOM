@@ -38,3 +38,11 @@ The sequencing files are public (Genome in a Bottle). Variants and clinical find
 | After a stop | the analysis goes on, and the counts are the same as without the stop | count before and after |
 | Backup and upgrade | the restored laboratory is equal: patients, decisions, files, fingerprints | count and SHA-256 |
 | Another laboratory, a stranger | sees nothing | each address asked without and with a foreign account |
+
+## Results (being filled in)
+
+| Part | What was compared | Result | Proof | Mark |
+|---|---|---|---|---|
+| 12a. A stranger | each of the 222 addresses of the program, asked without sign-in and with three false tokens | 212 ask for a sign-in; the others are the sign-in itself, invitations, which need their own secret number, and version and health | server of this test, 2 January 2027, 15:30 UTC | passed with proof |
+| 12b. Guessing a password | 12 wrong passwords for one account | locked from the 6th on, also for the right password; an unknown address gets the same answer as a wrong password | same | passed with proof |
+| 7a. Pages of a new laboratory | 16 pages, 6 roles, 2 languages (192 views); the director's pages looked at | no refused request, nothing cut off; in Arabic only names and quotations are English | same | passed with proof |
