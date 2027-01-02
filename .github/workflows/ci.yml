@@ -53,6 +53,10 @@ jobs:
         run: sh -n scripts/start_api.sh scripts/start_worker.sh scripts/start_beat.sh
       - name: Compile Python
         run: uv run --locked python -m compileall backend scripts
+      - name: The program can be compiled for a package
+        run: |
+          python -m pip install --disable-pip-version-check --no-deps "$(grep -o 'cython==[0-9.]*' docker/code.Dockerfile)"
+          python scripts/release/protect_code.py --check
   container-image-boundary:
     runs-on: ubuntu-latest
     steps:
